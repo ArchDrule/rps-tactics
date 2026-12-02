@@ -61,7 +61,7 @@ export default function App() {
                                 ))}
                             </ul>
                         </aside>
-                        <Board board={generated.board} showGrid={showGrid} />
+                        <Board view={{ board: generated.board, units: [], selectedUnitId: null }} />
                     </div>
                 </>
             ) : (

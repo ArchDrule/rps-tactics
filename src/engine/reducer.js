@@ -2,6 +2,7 @@ import { PLAYER, BASE_WEAPON_IDS, WEAPONS } from "./constants.js";
 import { getReachableCells } from "./movement.js";
 import { randomizeHumanWeapons } from "./state.js";
 import { findAutoBattleTargets, applyBattleOutcome } from "./rules/combat.js";
+import { makeObservation } from "./observation.js";
 
 // Чистый reducer: (state, action) -> newState. Без Math.random и без мутаций.
 // Случайность — только через rngState в state (см. engine/rng.js).
@@ -17,6 +18,8 @@ export const ACTIONS = Object.freeze({
     CONFIRM_DEPLOY: "CONFIRM_DEPLOY",
     END_TURN: "END_TURN",
     EVENTS_CONSUMED: "EVENTS_CONSUMED",
+    SET_UI_BUSY: "SET_UI_BUSY",
+    AI_ACTION: "AI_ACTION",
 });
 
 function withEvents(state, events) {
@@ -55,7 +58,10 @@ export function reducer(state, action) {
             if (state.uiBusy || state.phase !== "play") return state;
             if (!isOwnActiveUnit(state, action.unitId)) return state;
 
-            const reachable = getReachableCells(state, action.unitId);
+            // ВАЖНО: для проверки хода используем Observation текущего игрока,
+            // чтобы ИИ не спотыкался о невидимых врагов, а игрок — о тех, кого не видит.
+            const view = makeObservation(state, state.activePlayer);
+            const reachable = getReachableCells(view, action.unitId);
             const target = reachable.find(
                 (c) => c.x === action.x && c.y === action.y,
             );
@@ -84,7 +90,6 @@ export function reducer(state, action) {
                 ],
             };
 
-            // Автобой после хода.
             const { targets, breakthrough } = findAutoBattleTargets(
                 next,
                 action.unitId,
@@ -97,38 +102,18 @@ export function reducer(state, action) {
                         { type: "BreakthroughDetected", unitId: action.unitId },
                     ],
                 };
-                // На шаге 9 здесь будет проверка победы.
             }
-            if (targets.length === 1) {
-                // Один враг — сразу бой.
-                return reducer(next, {
-                    type: ACTIONS.ATTACK,
-                    attackerId: action.unitId,
-                    defenderId: targets[0],
-                    fromPos,
-                });
+
+            if (targets.length === 0) {
+                return reducer(next, { type: ACTIONS.END_TURN });
             }
-            if (targets.length > 1) {
-                // Несколько — ждём выбора (модалка на шаге 7).
-                return {
-                    ...next,
-                    phase: "battle",
-                    pendingBattle: {
-                        attackerId: action.unitId,
-                        targets,
-                        fromPos,
-                    },
-                    events: [
-                        ...next.events,
-                        {
-                            type: "BattlePending",
-                            attackerId: action.unitId,
-                            targets,
-                        },
-                    ],
-                };
-            }
-            return next;
+
+            const chosen = pickClosestTarget(next, action.unitId, targets);
+            return reducer(next, {
+                type: ACTIONS.ATTACK,
+                attackerId: action.unitId,
+                defenderId: chosen,
+            });
         }
 
         case ACTIONS.ATTACK: {
@@ -149,13 +134,17 @@ export function reducer(state, action) {
                 action.defenderId,
                 action.fromPos || null,
             );
-            return {
+            const afterBattle = {
                 ...state,
                 units,
                 phase: "play",
                 pendingBattle: null,
                 events: [...state.events, ...events],
             };
+
+            // TODO(шаг 7): если победили Ножницы (extraTurnOnWin) — дать доп. ход
+            // вместо END_TURN. Сейчас — просто завершаем ход.
+            return reducer(afterBattle, { type: ACTIONS.END_TURN });
         }
 
         case ACTIONS.RESOLVE_BATTLE: {
@@ -215,14 +204,62 @@ export function reducer(state, action) {
                 activePlayer: nextPlayer,
                 turnCounter,
                 selectedUnitId: null,
-                events: [],
+                // events: [],
             };
         }
 
         case ACTIONS.EVENTS_CONSUMED:
             return { ...state, events: [] };
 
+        case ACTIONS.SET_UI_BUSY:
+            return { ...state, uiBusy: action.value };
+
+        case ACTIONS.END_TURN: {
+            const nextPlayer =
+                state.activePlayer === PLAYER.HUMAN ? PLAYER.AI : PLAYER.HUMAN;
+            const turnCounter = {
+                ...state.turnCounter,
+                [nextPlayer]: state.turnCounter[nextPlayer] + 1,
+            };
+            return {
+                ...state,
+                activePlayer: nextPlayer,
+                turnCounter,
+                selectedUnitId: null,
+                // events НЕ затираем: presenter заберёт их через EVENTS_CONSUMED
+            };
+        }
+
+        case ACTIONS.AI_ACTION: {
+            if (state.activePlayer !== PLAYER.AI) return state;
+            const withRng = { ...state, rngState: action.rngState };
+            const next = reducer(withRng, action.action);
+
+            // Если ход ИИ отклонён (state не изменился) — принудительно завершаем ход,
+            // чтобы useAiTurn не крутил таймеры бесконечно.
+            if (next === withRng) {
+                return reducer(withRng, { type: ACTIONS.END_TURN });
+            }
+            return next;
+        }
+
         default:
             return state;
     }
+}
+
+function pickClosestTarget(state, attackerId, targetIds) {
+    const attacker = state.units.find((u) => u.id === attackerId);
+    const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+    let best = targetIds[0];
+    let bestD = Infinity;
+    targetIds.forEach((id) => {
+        const t = state.units.find((u) => u.id === id);
+        const d = cheb(attacker.pos, t.pos);
+        if (d < bestD) {
+            bestD = d;
+            best = id;
+        }
+    });
+    return best;
 }

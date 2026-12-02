@@ -13,6 +13,7 @@ import { generateBoard } from "../generation/map.js";
 import { makeSeed } from "../rng.js";
 import { MAP_PRESETS, PLAYER, WEAPONS } from "../constants.js";
 import { reducer, ACTIONS } from "../reducer.js";
+import { getReachableCells } from "../movement.js";
 
 it("WEAPONS загружен", () => {
     expect(Object.keys(WEAPONS).length).toBeGreaterThan(0);
@@ -275,5 +276,438 @@ describe("reducer: бой", () => {
         // После хода враг в радиусе 1 (дистанция 1 по Чебышёву) → автобой.
         expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
         expect(s1.units.find((u) => u.id === ai.id).alive).toBe(false); // Ножницы бьют Бумагу
+    });
+});
+
+describe("computeRetreat: ровно 1 клетка", () => {
+    it("атакующий отскакивает на 1, даже если пришёл с 2 клеток", () => {
+        const s = makeState();
+        const atk = {
+            ...s.units[0],
+            owner: PLAYER.HUMAN,
+            alive: true,
+            pos: { x: 3, y: 15 },
+        };
+        const def = {
+            ...s.units[1],
+            owner: PLAYER.AI,
+            alive: true,
+            pos: { x: 3, y: 14 },
+        };
+        const st = { ...s, units: [atk, def] };
+        const retreat = computeRetreat(st, atk, def.pos);
+        expect(retreat).toEqual({ x: 3, y: 16 });
+    });
+
+    it("если клетка отскока занята — остаёмся на месте", () => {
+        const s = makeState();
+        const atk = {
+            ...s.units[0],
+            owner: PLAYER.HUMAN,
+            alive: true,
+            pos: { x: 2, y: 10 },
+        };
+        const def = {
+            ...s.units[1],
+            owner: PLAYER.AI,
+            alive: true,
+            pos: { x: 2, y: 9 },
+        };
+        const blocker = {
+            ...s.units[2],
+            owner: PLAYER.HUMAN,
+            alive: true,
+            pos: { x: 2, y: 11 },
+        };
+        const st = { ...s, units: [atk, def, blocker] };
+        const retreat = computeRetreat(st, atk, def.pos);
+        expect(retreat).toEqual({ x: 2, y: 10 }); // остался
+    });
+});
+
+it("MOVE рядом с двумя врагами не застревает в phase battle", () => {
+    const s = makeState();
+    const human = {
+        ...s.units[0],
+        owner: PLAYER.HUMAN,
+        weapon: "scissors",
+        baseWeapon: "scissors",
+        alive: true,
+        pos: { x: 2, y: 12 },
+    };
+    const ai1 = {
+        ...s.units[1],
+        owner: PLAYER.AI,
+        weapon: "paper",
+        baseWeapon: "paper",
+        alive: true,
+        pos: { x: 2, y: 10 },
+    };
+    const ai2 = {
+        ...s.units[2],
+        owner: PLAYER.AI,
+        weapon: "paper",
+        baseWeapon: "paper",
+        alive: true,
+        pos: { x: 3, y: 10 },
+    };
+    const st = { ...s, units: [human, ai1, ai2], phase: "play" };
+    const cell = st.board[11][2];
+    if (cell.terrain !== "empty") return;
+    const s1 = reducer(st, {
+        type: ACTIONS.MOVE,
+        unitId: human.id,
+        x: 2,
+        y: 11,
+    });
+    expect(s1.phase).toBe("play"); // не 'battle'
+    expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+});
+
+it("если клетка отскока — скала, юнит остаётся на месте", () => {
+    const s = makeState();
+    // Ставим скалу прямо за атакующим.
+    s.board[11][2] = { ...s.board[11][2], terrain: "rock" };
+    const atk = {
+        ...s.units[0],
+        owner: PLAYER.HUMAN,
+        alive: true,
+        pos: { x: 2, y: 10 },
+    };
+    const def = {
+        ...s.units[1],
+        owner: PLAYER.AI,
+        alive: true,
+        pos: { x: 2, y: 9 },
+    };
+    const st = { ...s, units: [atk, def] };
+    expect(computeRetreat(st, atk, def.pos)).toEqual({ x: 2, y: 10 }); // остался
+});
+
+it("на краю поля отскок не выводит за границу", () => {
+    const s = makeState();
+    const atk = {
+        ...s.units[0],
+        owner: PLAYER.HUMAN,
+        alive: true,
+        pos: { x: 0, y: 0 },
+    };
+    const def = {
+        ...s.units[1],
+        owner: PLAYER.AI,
+        alive: true,
+        pos: { x: 0, y: 1 },
+    };
+    const st = { ...s, units: [atk, def] };
+    // Атакующий на верхнем краю, отскок «от защитника» — вверх, за край → остаётся.
+    expect(computeRetreat(st, atk, def.pos)).toEqual({ x: 0, y: 0 });
+});
+
+it("MOVE рядом с двумя врагами не застревает в phase battle (авто-выбор ближайшего)", () => {
+    const s = makeState();
+    const human = {
+        ...s.units[0],
+        owner: PLAYER.HUMAN,
+        weapon: "scissors",
+        baseWeapon: "scissors",
+        alive: true,
+        pos: { x: 2, y: 12 },
+    };
+    const ai1 = {
+        ...s.units[1],
+        owner: PLAYER.AI,
+        weapon: "paper",
+        baseWeapon: "paper",
+        alive: true,
+        pos: { x: 2, y: 10 },
+    };
+    const ai2 = {
+        ...s.units[2],
+        owner: PLAYER.AI,
+        weapon: "paper",
+        baseWeapon: "paper",
+        alive: true,
+        pos: { x: 3, y: 10 },
+    };
+    const st = { ...s, units: [human, ai1, ai2], phase: "play" };
+    const cell = st.board[11][2];
+    if (cell.terrain !== "empty") return;
+
+    const s1 = reducer(st, {
+        type: ACTIONS.MOVE,
+        unitId: human.id,
+        x: 2,
+        y: 11,
+    });
+    expect(s1.phase).toBe("play"); // не 'battle'
+    expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+});
+
+it("Камень с дистанции 2 по двум врагам (Бумага + Камень) не застревает", () => {
+    const s = makeState();
+    const human = {
+        ...s.units[0],
+        owner: PLAYER.HUMAN,
+        weapon: "rock",
+        baseWeapon: "rock",
+        alive: true,
+        pos: { x: 3, y: 14 },
+    };
+    const paper = {
+        ...s.units[1],
+        owner: PLAYER.AI,
+        weapon: "paper",
+        baseWeapon: "paper",
+        alive: true,
+        pos: { x: 3, y: 12 },
+    };
+    const rock = {
+        ...s.units[2],
+        owner: PLAYER.AI,
+        weapon: "rock",
+        baseWeapon: "rock",
+        alive: true,
+        pos: { x: 4, y: 12 },
+    };
+    const st = { ...s, units: [human, paper, rock], phase: "play" };
+    const s1 = reducer(st, {
+        type: ACTIONS.MOVE,
+        unitId: human.id,
+        x: 3,
+        y: 13,
+    });
+    expect(s1.phase).toBe("play");
+    expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+});
+
+describe("getReachableCells: не проходит сквозь клетку автобоя", () => {
+    it("MOVE на (0,2) против врагов на (0,0),(1,0) вызывает бой (BattleResolved + два UnitRetreated)", () => {
+        const s = makeState();
+        // Чистим прямоугольник, чтобы не зависеть от скал.
+        for (let y = 0; y <= 4; y++) {
+            for (let x = 0; x <= 2; x++) {
+                s.board[y][x] = { terrain: "empty", bonus: null, debris: null };
+            }
+        }
+        const human = {
+            ...s.units[0],
+            owner: PLAYER.HUMAN,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 3 },
+        };
+        const ai1 = {
+            ...s.units[1],
+            owner: PLAYER.AI,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 0 },
+        };
+        const ai2 = {
+            ...s.units[2],
+            owner: PLAYER.AI,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 1, y: 0 },
+        };
+        const st = { ...s, units: [human, ai1, ai2], phase: "play" };
+
+        const s1 = reducer(st, {
+            type: ACTIONS.MOVE,
+            unitId: human.id,
+            x: 0,
+            y: 2,
+        });
+
+        expect(s1.phase).toBe("play");
+        expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+        expect(
+            s1.events.filter((e) => e.type === "UnitRetreated"),
+        ).toHaveLength(2);
+    });
+
+    it("getReachableCells: (0,2) достижима, занятые врагами (0,0) и (1,0) — нет", () => {
+        const s = makeState();
+        for (let y = 0; y <= 4; y++) {
+            for (let x = 0; x <= 2; x++) {
+                s.board[y][x] = { terrain: "empty", bonus: null, debris: null };
+            }
+        }
+        const human = {
+            ...s.units[0],
+            owner: PLAYER.HUMAN,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 3 },
+        };
+        const ai1 = {
+            ...s.units[1],
+            owner: PLAYER.AI,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 0 },
+        };
+        const ai2 = {
+            ...s.units[2],
+            owner: PLAYER.AI,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 1, y: 0 },
+        };
+        const st = { ...s, units: [human, ai1, ai2], phase: "play" };
+
+        const reachable = getReachableCells(st, human.id);
+        const keys = new Set(reachable.map((c) => `${c.x},${c.y}`));
+
+        expect(keys.has("0,2")).toBe(true); // шаг 1, вход вызовет бой — можно
+        expect(keys.has("0,0")).toBe(false); // занята врагом
+        expect(keys.has("1,0")).toBe(false); // занята врагом
+        // (0,1) НЕ проверяем: она может быть достижима обходным путём,
+        // а может нет — зависит от рельефа. Это не контракт функции.
+    });
+
+    it("hasLineOfSight: скала между блокирует (прямоугольник)", () => {
+        const s = makeState();
+        // (0,1) — скала, (0,2)→(0,0) не видно.
+        s.board[1][0] = { terrain: "rock", bonus: null, debris: null };
+        expect(hasLineOfSight(s.board, { x: 0, y: 2 }, { x: 0, y: 0 })).toBe(
+            false,
+        );
+    });
+
+    it("hasLineOfSight: диагональ (0,2)→(1,0), (0,1) — скала, блокирует", () => {
+        const s = makeState();
+        s.board[1][0] = { terrain: "rock", bonus: null, debris: null };
+        expect(hasLineOfSight(s.board, { x: 0, y: 2 }, { x: 1, y: 0 })).toBe(
+            false,
+        );
+    });
+
+    it("hasLineOfSight: чистая диагональ (0,2)→(1,0) видна", () => {
+        const s = makeState();
+        for (let y = 0; y <= 2; y++) {
+            for (let x = 0; x <= 1; x++) {
+                s.board[y][x] = { terrain: "empty", bonus: null, debris: null };
+            }
+        }
+        expect(hasLineOfSight(s.board, { x: 0, y: 2 }, { x: 1, y: 0 })).toBe(
+            true,
+        );
+    });
+});
+
+describe("MOVE: Камень против двух врагов на дистанции 2", () => {
+    it("бой происходит (events содержат BattleResolved), а не «свободный вход»", () => {
+        const s = makeState();
+        for (let y = 0; y <= 4; y++) {
+            for (let x = 0; x <= 2; x++) {
+                s.board[y][x] = { terrain: "empty", bonus: null, debris: null };
+            }
+        }
+        const human = {
+            ...s.units[0],
+            owner: PLAYER.HUMAN,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 3 },
+        };
+        const ai1 = {
+            ...s.units[1],
+            owner: PLAYER.AI,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 0 },
+        };
+        const ai2 = {
+            ...s.units[2],
+            owner: PLAYER.AI,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 1, y: 0 },
+        };
+        const st = { ...s, units: [human, ai1, ai2], phase: "play" };
+
+        const s1 = reducer(st, {
+            type: ACTIONS.MOVE,
+            unitId: human.id,
+            x: 0,
+            y: 2,
+        });
+
+        expect(s1.phase).toBe("play"); // не 'battle'
+        expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+        // Ничья (Камень vs Камень) → оба отскочили.
+        expect(s1.events.some((e) => e.type === "UnitRetreated")).toBe(true);
+    });
+});
+
+describe("автоматическое завершение хода", () => {
+    it("MOVE без боя переключает ход на ИИ", () => {
+        const s = makeState();
+        const human = {
+            ...s.units.find((u) => u.owner === PLAYER.HUMAN),
+            pos: { x: 2, y: 15 },
+        };
+        const st = { ...s, units: [human], phase: "play" };
+        const target = getReachableCells(st, human.id)[0];
+        const s1 = reducer(st, {
+            type: ACTIONS.MOVE,
+            unitId: human.id,
+            x: target.x,
+            y: target.y,
+        });
+        expect(s1.activePlayer).toBe(PLAYER.AI);
+        expect(s1.selectedUnitId).toBeNull();
+    });
+
+    it("MOVE с автобоем тоже переключает ход на ИИ", () => {
+        const s = makeState();
+        for (let y = 0; y <= 4; y++)
+            for (let x = 0; x <= 2; x++)
+                s.board[y][x] = { terrain: "empty", bonus: null, debris: null };
+        const human = {
+            ...s.units[0],
+            owner: PLAYER.HUMAN,
+            weapon: "scissors",
+            baseWeapon: "scissors",
+            alive: true,
+            pos: { x: 0, y: 3 },
+        };
+        const ai = {
+            ...s.units[1],
+            owner: PLAYER.AI,
+            weapon: "paper",
+            baseWeapon: "paper",
+            alive: true,
+            pos: { x: 0, y: 1 },
+        };
+        const st = { ...s, units: [human, ai], phase: "play" };
+        const s1 = reducer(st, {
+            type: ACTIONS.MOVE,
+            unitId: human.id,
+            x: 0,
+            y: 2,
+        });
+        expect(s1.activePlayer).toBe(PLAYER.AI);
+        expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+    });
+
+    it("SELECT_UNIT не завершает ход", () => {
+        const s = makeState();
+        const human = s.units.find((u) => u.owner === PLAYER.HUMAN);
+        const s1 = reducer(
+            { ...s, phase: "play" },
+            { type: ACTIONS.SELECT_UNIT, unitId: human.id },
+        );
+        expect(s1.activePlayer).toBe(PLAYER.HUMAN);
     });
 });

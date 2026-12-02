@@ -139,32 +139,20 @@ export function hasLineOfSight(board, a, b) {
     const dist = chebyshev(a, b);
     if (dist <= 1) return true;
 
-    // Брезенхэм между центрами клеток.
-    const dx = Math.abs(b.x - a.x);
-    const dy = Math.abs(b.y - a.y);
-    const sx = a.x < b.x ? 1 : -1;
-    const sy = a.y < b.y ? 1 : -1;
-    let err = dx - dy;
-    let x = a.x;
-    let y = a.y;
-
-    while (true) {
-        if (x === b.x && y === b.y) return true;
-        const e2 = 2 * err;
-        if (e2 > -dy) {
-            err -= dy;
-            x += sx;
+    const x0 = Math.min(a.x, b.x),
+        x1 = Math.max(a.x, b.x);
+    const y0 = Math.min(a.y, b.y),
+        y1 = Math.max(a.y, b.y);
+    for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+            if (x === a.x && y === a.y) continue;
+            if (x === b.x && y === b.y) continue;
+            if (!inBounds(board, x, y)) return false;
+            const cell = board[y][x];
+            if (cell.terrain === "rock" || cell.debris) return false;
         }
-        if (e2 < dx) {
-            err += dx;
-            y += sy;
-        }
-        if (x === b.x && y === b.y) return true;
-        if (!inBounds(board, x, y)) return false;
-        const cell = board[y][x];
-        if (cell.terrain === "rock") return false;
-        if (cell.debris) return false;
     }
+    return true;
 }
 
 /**
@@ -202,31 +190,23 @@ function isOnEnemyStartEdge(state, unit) {
 }
 
 /**
- * Отскок при ничьей: пытаемся вернуть юнита туда, откуда он пришёл,
- * иначе — в любую свободную соседнюю клетку, иначе остаёмся на месте.
- * @returns {Pos} новая позиция (может совпадать с исходной)
+ * Отскок при ничьей: ровно на 1 клетку в направлении awayFrom (от противника).
+ * Если клетка занята/скала/край/препятствие — остаёмся на месте.
+ * @param {object} state
+ * @param {{pos: {x:number,y:number}, id: string}} unit
+ * @param {{x:number,y:number}} awayFrom  позиция противника, от которого отскакиваем
+ * @returns {{x:number,y:number}}
  */
-export function computeRetreat(state, unit, fromPos) {
-    if (fromPos && isCellFree(state, fromPos.x, fromPos.y, unit.id)) {
-        return { x: fromPos.x, y: fromPos.y };
-    }
-    // Соседи по 8 направлениям, ищем свободную.
-    const dirs = [
-        { dx: 0, dy: -1 },
-        { dx: 1, dy: -1 },
-        { dx: 1, dy: 0 },
-        { dx: 1, dy: 1 },
-        { dx: 0, dy: 1 },
-        { dx: -1, dy: 1 },
-        { dx: -1, dy: 0 },
-        { dx: -1, dy: -1 },
-    ];
-    for (const d of dirs) {
-        const nx = unit.pos.x + d.dx;
-        const ny = unit.pos.y + d.dy;
-        if (isCellFree(state, nx, ny, unit.id)) return { x: nx, y: ny };
-    }
-    return { ...unit.pos };
+export function computeRetreat(state, unit, awayFrom) {
+    const dx = Math.sign(unit.pos.x - awayFrom.x);
+    const dy = Math.sign(unit.pos.y - awayFrom.y);
+    // Если юниты в одной клетке (теоретически не должно быть) — отскок невозможен.
+    if (dx === 0 && dy === 0) return { ...unit.pos };
+
+    const nx = unit.pos.x + dx;
+    const ny = unit.pos.y + dy;
+    if (isCellFree(state, nx, ny, unit.id)) return { x: nx, y: ny };
+    return { ...unit.pos }; // отскок невозможен — остаёмся
 }
 
 function isCellFree(state, x, y, exceptId) {
@@ -335,17 +315,29 @@ export function applyBattleOutcome(
         breakIfDouble(atk);
         breakIfDouble(def);
     } else {
-        // Ничья: оба отскакивают.
+        // Ничья: оба отскакивают на 1 клетку от противника.
         const atk = units.find((u) => u.id === attackerId);
         const def = units.find((u) => u.id === defenderId);
-        const atkRetreat = computeRetreat(
-            { ...state, units },
-            atk,
-            battleFromPos,
-        );
-        const defRetreat = computeRetreat({ ...state, units }, def, null);
+        const atkPos = { ...atk.pos };
+        const defPos = { ...def.pos };
+
+        // Атакующий отскакивает от защитника, защитник — от атакующего.
+        // Важно: считаем обе новые позиции от ИСХОДНЫХ позиций, иначе
+        // отскок одного может «подвинуть» проверку другого.
+        const atkRetreat = computeRetreat({ ...state, units }, atk, defPos);
+        // Для защитника состояние уже с новым atk? Нет — проверяем от исходных,
+        // но свободность клетки должна учитывать, что атакующий ещё на месте.
+        const stateForDef = {
+            ...state,
+            units: units.map((u) =>
+                u.id === atk.id ? { ...u, pos: atkPos } : u,
+            ),
+        };
+        const defRetreat = computeRetreat(stateForDef, def, atkPos);
+
         atk.pos = atkRetreat;
         def.pos = defRetreat;
+        // ...события
         events.push(
             { type: "UnitRetreated", unitId: atk.id, pos: { ...atk.pos } },
             { type: "UnitRetreated", unitId: def.id, pos: { ...def.pos } },

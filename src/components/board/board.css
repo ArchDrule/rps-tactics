@@ -28,9 +28,11 @@
 .cell--ai {
   background: #2a1d22;
 }
+
 .cell--neutral {
   background: #1d212c;
 }
+
 .cell--human {
   background: #1b2433;
 }
@@ -38,9 +40,11 @@
 .cell--rock {
   background: #3a3f4f;
 }
+
 .cell__rock {
   color: #8b90a3;
 }
+
 .cell__bonus {
   color: #f2c14e;
   font-weight: 700;
@@ -76,4 +80,16 @@
 .cell__unit--ai {
   background: #b23a48;
   color: #fff;
+}
+
+.cell__fog {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.55);
+  pointer-events: none; /* клики проходят сквозь */
+}
+
+/* Опционально: лёгкая текстура/шум, чтобы туман не был плоским. */
+.cell--fogged {
+  /* Ничего не меняем, чтобы клетка сохраняла цвет зоны. */
 }
