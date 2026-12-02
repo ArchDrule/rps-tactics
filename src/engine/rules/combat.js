@@ -274,6 +274,7 @@ export function applyBattleOutcome(
         events.push({
             type: "UnitDied",
             unitId: defenderId,
+            weapon: def.baseWeapon,
             pos: { ...def.pos },
         });
         // Камень (дальность 2) остаётся на месте; Ножницы/Бумага — занимают клетку.
@@ -300,6 +301,7 @@ export function applyBattleOutcome(
         events.push({
             type: "UnitDied",
             unitId: attackerId,
+            weapon: atk.baseWeapon,
             pos: { ...atk.pos },
         });
         if (!ranged) def.pos = { ...atk.pos };

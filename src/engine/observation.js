@@ -61,5 +61,6 @@ export function makeObservation(state, player) {
         uiBusy: state.uiBusy,
         events: state.events,
         visible,
+        log: state.log,
     };
 }

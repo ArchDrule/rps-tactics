@@ -92,6 +92,7 @@ export function createInitialState(board, rngState) {
         events: [],
         pendingBattle: null, // заготовка шага 4
         extraTurn: null, // заготовка шага 4
+        log: [],
     };
 }
 

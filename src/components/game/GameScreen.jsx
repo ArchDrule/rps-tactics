@@ -8,6 +8,7 @@ import { useAiTurn } from "./useAiTurn.js";
 import Board from "../board/Board.jsx";
 import GameHud from "./GameHud.jsx";
 import DeployModal from "./DeployModal.jsx";
+import "./gameScreen.css";
 
 export default function GameScreen() {
     const state = useGameState();

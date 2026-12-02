@@ -84,6 +84,7 @@ export function reducer(state, action) {
                     {
                         type: "UnitMoved",
                         unitId: action.unitId,
+                        weapon: unit.weapon,
                         from: fromPos,
                         to: { x: action.x, y: action.y },
                     },
@@ -99,7 +100,11 @@ export function reducer(state, action) {
                     ...next,
                     events: [
                         ...next.events,
-                        { type: "BreakthroughDetected", unitId: action.unitId },
+                        {
+                            type: "BreakthroughDetected",
+                            unitId: action.unitId,
+                            weapon: unit.weapon,
+                        },
                     ],
                 };
             }
@@ -199,12 +204,24 @@ export function reducer(state, action) {
                 ...state.turnCounter,
                 [nextPlayer]: state.turnCounter[nextPlayer] + 1,
             };
+
+            const log =
+                state.events.length > 0
+                    ? [
+                          ...state.log,
+                          {
+                              turn: state.turnCounter[state.activePlayer],
+                              events: state.events,
+                          },
+                      ]
+                    : state.log;
+
             return {
                 ...state,
                 activePlayer: nextPlayer,
                 turnCounter,
                 selectedUnitId: null,
-                // events: [],
+                log,
             };
         }
 
@@ -213,22 +230,6 @@ export function reducer(state, action) {
 
         case ACTIONS.SET_UI_BUSY:
             return { ...state, uiBusy: action.value };
-
-        case ACTIONS.END_TURN: {
-            const nextPlayer =
-                state.activePlayer === PLAYER.HUMAN ? PLAYER.AI : PLAYER.HUMAN;
-            const turnCounter = {
-                ...state.turnCounter,
-                [nextPlayer]: state.turnCounter[nextPlayer] + 1,
-            };
-            return {
-                ...state,
-                activePlayer: nextPlayer,
-                turnCounter,
-                selectedUnitId: null,
-                // events НЕ затираем: presenter заберёт их через EVENTS_CONSUMED
-            };
-        }
 
         case ACTIONS.AI_ACTION: {
             if (state.activePlayer !== PLAYER.AI) return state;
