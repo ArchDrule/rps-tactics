@@ -62,5 +62,6 @@ export function makeObservation(state, player) {
         events: state.events,
         visible,
         log: state.log,
+        pendingBattle: state.pendingBattle,
     };
 }

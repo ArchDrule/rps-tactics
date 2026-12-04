@@ -5,8 +5,6 @@ import { chooseAiAction } from "../../ai/greedy.js";
 import { PLAYER } from "../../engine/constants.js";
 import { makeObservation } from "../../engine/observation.js";
 
-const AI_DELAY_MS = 600;
-
 export function useAiTurn() {
     const state = useGameState();
     const dispatch = useGameDispatch();
@@ -14,29 +12,15 @@ export function useAiTurn() {
 
     useEffect(() => {
         if (state.activePlayer !== PLAYER.AI) return;
-        if (state.uiBusy || state.phase !== "play") return;
+        if (state.phase !== "play") return;
         if (actingRef.current) return;
 
         actingRef.current = true;
-        const timer = setTimeout(() => {
-            const view = makeObservation(state, PLAYER.AI);
-            const [action, newRng] = chooseAiAction(view, state.rngState);
-            console.log(
-                "[AI] action:",
-                action.type,
-                action,
-                "phase:",
-                state.phase,
-                "uiBusy:",
-                state.uiBusy,
-            );
-            dispatch({ type: ACTIONS.AI_ACTION, action, rngState: newRng });
-            actingRef.current = false;
-        }, AI_DELAY_MS);
-
-        return () => {
-            clearTimeout(timer);
-            actingRef.current = false;
-        };
-    }, [state.activePlayer, state.uiBusy, state.phase, state.turnCounter]);
+        // ИИ ходит СРАЗУ. Задержку в 500мс можно сделать через CSS,
+        // но для надежности просто синхронно.
+        const view = makeObservation(state, PLAYER.AI);
+        const [action, newRng] = chooseAiAction(view, state.rngState);
+        dispatch({ type: ACTIONS.AI_ACTION, action, rngState: newRng });
+        actingRef.current = false;
+    }, [state.activePlayer, state.phase, state.turnCounter, dispatch]);
 }

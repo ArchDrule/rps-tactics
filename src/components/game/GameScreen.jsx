@@ -9,13 +9,13 @@ import Board from "../board/Board.jsx";
 import GameHud from "./GameHud.jsx";
 import DeployModal from "./DeployModal.jsx";
 import "./gameScreen.css";
+import BattleModal from "../battle/BattleModal.jsx";
+import TargetPicker from "../battle/TargetPicker.jsx";
 
 export default function GameScreen() {
     const state = useGameState();
     const dispatch = useGameDispatch();
 
-    // ВАЖНО: gameScreen рендерит Observation для human, а reducer работает с полным state.
-    // dispatch шлёт команды, reducer применяет их к полному state — это правильно.
     const view = useMemo(() => makeObservation(state, "human"), [state]);
 
     usePresenter();
@@ -24,7 +24,6 @@ export default function GameScreen() {
     const reachable = view.selectedUnitId
         ? getReachableCells(view, view.selectedUnitId)
         : [];
-
     const unitByCell = new Map(
         view.units
             .filter((u) => u.alive)
@@ -33,7 +32,9 @@ export default function GameScreen() {
     const reachableSet = new Set(reachable.map((c) => `${c.x},${c.y}`));
 
     const onCellClick = (x, y) => {
-        if (state.uiBusy || state.phase !== "play") return;
+        // Блокируем, если идет анимация (есть события) или не наша фаза
+        if (state.phase !== "play") return;
+
         const unit = unitByCell.get(`${x},${y}`);
         if (unit && unit.owner === "human") {
             dispatch({ type: ACTIONS.SELECT_UNIT, unitId: unit.id });
@@ -56,6 +57,9 @@ export default function GameScreen() {
                 showGrid
             />
             <DeployModal />
+            <BattleModal />
+            {/* Модалка выбора цели рендерится, если phase === 'target' */}
+            <TargetPicker view={view} />
         </div>
     );
 }

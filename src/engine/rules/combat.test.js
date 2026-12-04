@@ -476,8 +476,22 @@ it("Камень с дистанции 2 по двум врагам (Бумаг�
         x: 3,
         y: 13,
     });
-    expect(s1.phase).toBe("play");
-    expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+    // Два врага -> phase battle, pendingBattle, боя ещё нет.
+    expect(s1.phase).toBe("battle");
+    expect(s1.pendingBattle).not.toBeNull();
+    expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(false);
+
+    // Игрок выбирает цель (например, Бумагу).
+    const s2 = reducer(s1, {
+        type: ACTIONS.RESOLVE_BATTLE,
+        defenderId: paper.id,
+    });
+    expect(s2.phase).toBe("battle"); // всё ещё battle, ждём анимацию
+    expect(s2.events.some((e) => e.type === "BattleResolved")).toBe(true);
+
+    // Завершаем анимацию.
+    const s3 = reducer(s2, { type: ACTIONS.BATTLE_ANIMATED });
+    expect(s3.phase).toBe("play");
 });
 
 describe("getReachableCells: не проходит сквозь клетку автобоя", () => {
@@ -521,12 +535,18 @@ describe("getReachableCells: не проходит сквозь клетку а�
             x: 0,
             y: 2,
         });
+        expect(s1.phase).toBe("battle");
+        expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(false); // ждём выбора
 
-        expect(s1.phase).toBe("play");
-        expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+        // Выбираем цель ai1.
+        const s2 = reducer(s1, {
+            type: ACTIONS.RESOLVE_BATTLE,
+            defenderId: ai1.id,
+        });
+        expect(s2.events.some((e) => e.type === "BattleResolved")).toBe(true);
         expect(
-            s1.events.filter((e) => e.type === "UnitRetreated"),
-        ).toHaveLength(2);
+            s2.events.filter((e) => e.type === "UnitRetreated"),
+        ).toHaveLength(2); // ничья
     });
 
     it("getReachableCells: (0,2) достижима, занятые врагами (0,0) и (1,0) — нет", () => {
@@ -643,10 +663,19 @@ describe("MOVE: Камень против двух врагов на диста�
             y: 2,
         });
 
-        expect(s1.phase).toBe("play"); // не 'battle'
-        expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+        expect(s1.phase).toBe("battle");
+
+        // Выбираем цель ai1.
+        const s2 = reducer(s1, {
+            type: ACTIONS.RESOLVE_BATTLE,
+            defenderId: ai1.id,
+        });
+        expect(s2.events.some((e) => e.type === "BattleResolved")).toBe(true);
         // Ничья (Камень vs Камень) → оба отскочили.
-        expect(s1.events.some((e) => e.type === "UnitRetreated")).toBe(true);
+        expect(s2.events.some((e) => e.type === "UnitRetreated")).toBe(true);
+
+        const s3 = reducer(s2, { type: ACTIONS.BATTLE_ANIMATED });
+        expect(s3.phase).toBe("play");
     });
 });
 
@@ -677,16 +706,16 @@ describe("автоматическое завершение хода", () => {
         const human = {
             ...s.units[0],
             owner: PLAYER.HUMAN,
-            weapon: "scissors",
-            baseWeapon: "scissors",
+            weapon: "rock",
+            baseWeapon: "rock",
             alive: true,
             pos: { x: 0, y: 3 },
         };
         const ai = {
             ...s.units[1],
             owner: PLAYER.AI,
-            weapon: "paper",
-            baseWeapon: "paper",
+            weapon: "scissors",
+            baseWeapon: "scissors",
             alive: true,
             pos: { x: 0, y: 1 },
         };
@@ -697,8 +726,10 @@ describe("автоматическое завершение хода", () => {
             x: 0,
             y: 2,
         });
-        expect(s1.activePlayer).toBe(PLAYER.AI);
-        expect(s1.events.some((e) => e.type === "BattleResolved")).toBe(true);
+        expect(s1.phase).toBe("battle");
+        const s2 = reducer(s1, { type: ACTIONS.BATTLE_ANIMATED });
+        expect(s2.phase).toBe("play");
+        expect(s2.activePlayer).toBe(PLAYER.AI);
     });
 
     it("SELECT_UNIT не завершает ход", () => {

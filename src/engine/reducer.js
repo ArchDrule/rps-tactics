@@ -1,18 +1,16 @@
-import { PLAYER, BASE_WEAPON_IDS, WEAPONS } from "./constants.js";
+import { PLAYER, BASE_WEAPON_IDS, WEAPONS, RULES } from "./constants.js";
 import { getReachableCells } from "./movement.js";
 import { randomizeHumanWeapons } from "./state.js";
 import { findAutoBattleTargets, applyBattleOutcome } from "./rules/combat.js";
 import { makeObservation } from "./observation.js";
-
-// Чистый reducer: (state, action) -> newState. Без Math.random и без мутаций.
-// Случайность — только через rngState в state (см. engine/rng.js).
+import { chooseAiTarget } from "../ai/chooseTarget.js";
 
 export const ACTIONS = Object.freeze({
     SELECT_UNIT: "SELECT_UNIT",
     DESELECT: "DESELECT",
     MOVE: "MOVE",
     ATTACK: "ATTACK",
-    RESOLVE_BATTLE: "RESOLVE_BATTLE",
+    RESOLVE_TARGET: "RESOLVE_TARGET", // Заменили RESOLVE_BATTLE
     SET_UNIT_WEAPON: "SET_UNIT_WEAPON",
     RANDOMIZE_DEPLOY: "RANDOMIZE_DEPLOY",
     CONFIRM_DEPLOY: "CONFIRM_DEPLOY",
@@ -20,13 +18,9 @@ export const ACTIONS = Object.freeze({
     EVENTS_CONSUMED: "EVENTS_CONSUMED",
     SET_UI_BUSY: "SET_UI_BUSY",
     AI_ACTION: "AI_ACTION",
+    BATTLE_ANIMATED: "BATTLE_ANIMATED",
 });
 
-function withEvents(state, events) {
-    return { ...state, events: [...state.events, ...events] };
-}
-
-/** Активный юнит принадлежит текущему игроку? */
 function isOwnActiveUnit(state, unitId) {
     const unit = state.units.find((u) => u.id === unitId);
     return !!unit && unit.alive && unit.owner === state.activePlayer;
@@ -43,7 +37,6 @@ export function reducer(state, action) {
         case ACTIONS.SELECT_UNIT: {
             if (state.uiBusy || state.phase !== "play") return state;
             if (!isOwnActiveUnit(state, action.unitId)) return state;
-            // Повторный клик по тому же юниту — снять выбор.
             const selectedUnitId =
                 state.selectedUnitId === action.unitId ? null : action.unitId;
             return { ...state, selectedUnitId };
@@ -58,8 +51,6 @@ export function reducer(state, action) {
             if (state.uiBusy || state.phase !== "play") return state;
             if (!isOwnActiveUnit(state, action.unitId)) return state;
 
-            // ВАЖНО: для проверки хода используем Observation текущего игрока,
-            // чтобы ИИ не спотыкался о невидимых врагов, а игрок — о тех, кого не видит.
             const view = makeObservation(state, state.activePlayer);
             const reachable = getReachableCells(view, action.unitId);
             const target = reachable.find(
@@ -69,12 +60,12 @@ export function reducer(state, action) {
 
             const unit = state.units.find((u) => u.id === action.unitId);
             const fromPos = { ...unit.pos };
-
             const units = state.units.map((u) =>
                 u.id === action.unitId
                     ? { ...u, pos: { x: action.x, y: action.y } }
                     : u,
             );
+
             let next = {
                 ...state,
                 units,
@@ -96,33 +87,68 @@ export function reducer(state, action) {
                 action.unitId,
             );
             if (breakthrough) {
-                next = {
-                    ...next,
-                    events: [
-                        ...next.events,
-                        {
-                            type: "BreakthroughDetected",
-                            unitId: action.unitId,
-                            weapon: unit.weapon,
-                        },
-                    ],
-                };
+                next.events.push({
+                    type: "BreakthroughDetected",
+                    unitId: action.unitId,
+                    weapon: unit.weapon,
+                });
             }
 
             if (targets.length === 0) {
                 return reducer(next, { type: ACTIONS.END_TURN });
             }
+            if (targets.length === 1) {
+                return reducer(next, {
+                    type: ACTIONS.ATTACK,
+                    attackerId: action.unitId,
+                    defenderId: targets[0],
+                    fromPos,
+                });
+            }
 
-            const chosen = pickClosestTarget(next, action.unitId, targets);
-            return reducer(next, {
-                type: ACTIONS.ATTACK,
-                attackerId: action.unitId,
-                defenderId: chosen,
-            });
+            // Несколько врагов
+            if (state.activePlayer === PLAYER.AI) {
+                // ИИ сам выбирает цель, модалка не нужна
+                const chosenTargetId = chooseAiTarget(
+                    makeObservation(next, PLAYER.AI),
+                    action.unitId,
+                    targets,
+                );
+                if (chosenTargetId) {
+                    return reducer(next, {
+                        type: ACTIONS.ATTACK,
+                        attackerId: action.unitId,
+                        defenderId: chosenTargetId,
+                        fromPos,
+                    });
+                }
+                // Fallback (не должно случиться): бьёт первого
+                return reducer(next, {
+                    type: ACTIONS.ATTACK,
+                    attackerId: action.unitId,
+                    defenderId: targets[0],
+                    fromPos,
+                });
+            }
+
+            // Игрок: показываем модалку
+            return {
+                ...next,
+                phase: "target",
+                pendingBattle: {
+                    attackerId: action.unitId,
+                    targets,
+                    fromPos,
+                    attackerOwner: state.activePlayer,
+                },
+            };
         }
 
         case ACTIONS.ATTACK: {
-            if (state.uiBusy || state.phase !== "play") return state;
+            if (state.phase !== "play" && state.phase !== "target")
+                return state;
+            if (state.uiBusy) return state;
+
             const attacker = state.units.find(
                 (u) => u.id === action.attackerId,
             );
@@ -139,29 +165,56 @@ export function reducer(state, action) {
                 action.defenderId,
                 action.fromPos || null,
             );
+            const outcome = events.find((e) => e.type === "BattleResolved");
             const afterBattle = {
                 ...state,
                 units,
-                phase: "play",
+                phase: "battle", // Пауза для модалки
                 pendingBattle: null,
                 events: [...state.events, ...events],
             };
 
-            // TODO(шаг 7): если победили Ножницы (extraTurnOnWin) — дать доп. ход
-            // вместо END_TURN. Сейчас — просто завершаем ход.
-            return reducer(afterBattle, { type: ACTIONS.END_TURN });
+            const winnerId =
+                outcome?.result === "win"
+                    ? action.attackerId
+                    : outcome?.result === "lose"
+                      ? action.defenderId
+                      : null;
+            const winner = winnerId
+                ? units.find((u) => u.id === winnerId)
+                : null;
+            const winsWithScissors =
+                winner && WEAPONS[winner.weapon]?.extraTurnOnWin;
+            const chain = state.extraTurn?.chain ?? 0;
+
+            if (
+                winsWithScissors &&
+                (RULES.EXTRA_TURN_CHAIN_LIMIT == null ||
+                    chain < RULES.EXTRA_TURN_CHAIN_LIMIT)
+            ) {
+                return {
+                    ...afterBattle,
+                    extraTurn: { unitId: winner.id, chain: chain + 1 },
+                    selectedUnitId: winner.id,
+                };
+            }
+            return afterBattle; // НЕ ВЫЗЫВАЕМ END_TURN
         }
 
-        case ACTIONS.RESOLVE_BATTLE: {
-            // Игрок выбрал цель из модалки (шаг 7).
-            if (state.phase !== "battle" || !state.pendingBattle) return state;
+        case ACTIONS.RESOLVE_TARGET: {
+            if (state.phase !== "target" || !state.pendingBattle) return state;
+            if (!state.pendingBattle.targets.includes(action.defenderId))
+                return state;
+
+            const { attackerId, fromPos } = state.pendingBattle;
+            // Переводим фазу в play и вызываем ATTACK
             return reducer(
                 { ...state, phase: "play", pendingBattle: null },
                 {
                     type: ACTIONS.ATTACK,
-                    attackerId: action.attackerId,
+                    attackerId,
                     defenderId: action.defenderId,
-                    fromPos: state.pendingBattle.fromPos,
+                    fromPos,
                 },
             );
         }
@@ -172,7 +225,6 @@ export function reducer(state, action) {
             const unit = state.units.find((u) => u.id === action.unitId);
             if (!unit || unit.owner !== PLAYER.HUMAN) return state;
             if (unit.baseWeapon === action.weapon) return state;
-
             const units = state.units.map((u) =>
                 u.id === action.unitId
                     ? { ...u, weapon: action.weapon, baseWeapon: action.weapon }
@@ -204,7 +256,6 @@ export function reducer(state, action) {
                 ...state.turnCounter,
                 [nextPlayer]: state.turnCounter[nextPlayer] + 1,
             };
-
             const log =
                 state.events.length > 0
                     ? [
@@ -221,7 +272,9 @@ export function reducer(state, action) {
                 activePlayer: nextPlayer,
                 turnCounter,
                 selectedUnitId: null,
+                extraTurn: null,
                 log,
+                events: [], // <--- ВАЖНО: очищаем события здесь!
             };
         }
 
@@ -235,32 +288,21 @@ export function reducer(state, action) {
             if (state.activePlayer !== PLAYER.AI) return state;
             const withRng = { ...state, rngState: action.rngState };
             const next = reducer(withRng, action.action);
-
-            // Если ход ИИ отклонён (state не изменился) — принудительно завершаем ход,
-            // чтобы useAiTurn не крутил таймеры бесконечно.
             if (next === withRng) {
                 return reducer(withRng, { type: ACTIONS.END_TURN });
             }
             return next;
         }
 
+        case ACTIONS.BATTLE_ANIMATED: {
+            if (state.phase !== "battle") return state;
+            const after = { ...state, phase: "play", pendingBattle: null };
+
+            if (state.extraTurn) return after;
+            return reducer(after, { type: ACTIONS.END_TURN });
+        }
+
         default:
             return state;
     }
-}
-
-function pickClosestTarget(state, attackerId, targetIds) {
-    const attacker = state.units.find((u) => u.id === attackerId);
-    const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-    let best = targetIds[0];
-    let bestD = Infinity;
-    targetIds.forEach((id) => {
-        const t = state.units.find((u) => u.id === id);
-        const d = cheb(attacker.pos, t.pos);
-        if (d < bestD) {
-            bestD = d;
-            best = id;
-        }
-    });
-    return best;
 }

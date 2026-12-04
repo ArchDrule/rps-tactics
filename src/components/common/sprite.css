@@ -1,0 +1,32 @@
+.sprite {
+    display: inline-block;
+    image-rendering: pixelated;
+    background-repeat: no-repeat;
+}
+
+.sprite--fallback {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #2f6fed;
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+    border-radius: 4px;
+}
+
+/* Когда появятся спрайт-листы — раскомментируйте.
+   Манифест (frames, fps) будет задавать animation-duration и background-position. */
+/*
+.sprite--idle {
+  width: calc(var(--sprite-size) * var(--sprite-scale));
+  height: calc(var(--sprite-size) * var(--sprite-scale));
+  background-image: var(--sprite-sheet);
+  background-size: calc(var(--sprite-size) * var(--sprite-scale) * var(--frames)) calc(var(--sprite-size) * var(--sprite-scale));
+  animation: sprite-idle 1s steps(var(--frames)) infinite;
+}
+@keyframes sprite-idle {
+  from { background-position: 0 0; }
+  to   { background-position: calc(-1 * var(--sprite-size) * var(--sprite-scale) * var(--frames)) 0; }
+}
+*/
