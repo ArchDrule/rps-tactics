@@ -11,6 +11,7 @@ import DeployModal from "./DeployModal.jsx";
 import "./gameScreen.css";
 import BattleModal from "../battle/BattleModal.jsx";
 import TargetPicker from "../battle/TargetPicker.jsx";
+import { useAudioEvents } from "../../audio/useAudioEvents.js";
 
 export default function GameScreen() {
     const state = useGameState();
@@ -20,6 +21,7 @@ export default function GameScreen() {
 
     usePresenter();
     useAiTurn();
+    useAudioEvents();
 
     const reachable = view.selectedUnitId
         ? getReachableCells(view, view.selectedUnitId)
