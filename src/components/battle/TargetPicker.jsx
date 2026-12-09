@@ -1,7 +1,7 @@
 import Modal from "../common/Modal.jsx";
 import { useGameDispatch } from "../../context/hooks.js";
 import { ACTIONS } from "../../engine/reducer.js";
-import { WEAPONS } from "../../engine/constants.js";
+import { WEAPONS, PLAYER } from "../../engine/constants.js";
 
 export default function TargetPicker({ view }) {
     const dispatch = useGameDispatch();

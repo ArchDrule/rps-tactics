@@ -13,6 +13,56 @@ export function isCellWalkable(state, x, y) {
 }
 
 /**
+ * Свободен ли прямой путь от (x0,y0) до (x1,y1) без «прыжков» через
+ * скалы/обломки. Строгая версия: для диагонального шага длиной 2
+ * проверяются ВСЕ клетки, которые может «задеть» линия.
+ */
+function isPathClear(state, x0, y0, x1, y1) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const steps = Math.max(Math.abs(dx), Math.abs(dy));
+    if (steps <= 1) return true; // соседняя клетка — конечную проверит isCellWalkable
+
+    const sx = Math.sign(dx);
+    const sy = Math.sign(dy);
+
+    // Проверяем все клетки «между» началом и концом.
+    // Собираем набор кандидатов: для прямого шага — одна клетка по оси,
+    // для диагонального — три клетки, которые может задеть линия.
+    const candidates = [];
+    if (sx !== 0 && sy !== 0) {
+        // диагональ: (x0+sx, y0), (x0+sx, y0+sy), (x0, y0+sy)
+        candidates.push({ x: x0 + sx, y: y0 });
+        candidates.push({ x: x0 + sx, y: y0 + sy });
+        candidates.push({ x: x0, y: y0 + sy });
+    } else if (sx !== 0) {
+        // горизонталь: (x0+sx, y0)
+        candidates.push({ x: x0 + sx, y: y0 });
+    } else if (sy !== 0) {
+        // вертикаль: (x0, y0+sy)
+        candidates.push({ x: x0, y: y0 + sy });
+    }
+
+    for (const c of candidates) {
+        if (!inBounds(state.board, c.x, c.y)) return false;
+        const cell = state.board[c.y][c.x];
+        if (cell.terrain !== "empty") return false;
+        if (cell.debris) return false;
+    }
+    return true;
+}
+
+function isDiagonalBlocked(board, x0, y0, x1, y1) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    if (Math.abs(dx) !== 1 || Math.abs(dy) !== 1) return false;
+    const a = board[y0][x1];
+    const b = board[y1][x0];
+    const blocked = (cell) => !cell || cell.terrain === "rock" || !!cell.debris;
+    return blocked(a) || blocked(b); // ← строже: хотя бы одна
+}
+
+/**
  * @param {object} view  Observation (видимое состояние)
  * @param {string} unitId
  */
@@ -36,6 +86,10 @@ export function getReachableCells(view, unitId) {
                 const k = keyOf(nx, ny);
                 if (visited.has(k)) continue;
                 if (!isCellWalkable(view, nx, ny)) {
+                    visited.add(k);
+                    continue;
+                }
+                if (isDiagonalBlocked(view.board, p.x, p.y, nx, ny)) {
                     visited.add(k);
                     continue;
                 }
