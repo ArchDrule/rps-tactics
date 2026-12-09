@@ -317,29 +317,48 @@ export function applyBattleOutcome(
         breakIfDouble(atk);
         breakIfDouble(def);
     } else {
-        // Ничья: оба отскакивают на 1 клетку от противника.
         const atk = units.find((u) => u.id === attackerId);
         const def = units.find((u) => u.id === defenderId);
         const atkPos = { ...atk.pos };
         const defPos = { ...def.pos };
 
-        // Атакующий отскакивает от защитника, защитник — от атакующего.
-        // Важно: считаем обе новые позиции от ИСХОДНЫХ позиций, иначе
-        // отскок одного может «подвинуть» проверку другого.
-        const atkRetreat = computeRetreat({ ...state, units }, atk, defPos);
-        // Для защитника состояние уже с новым atk? Нет — проверяем от исходных,
-        // но свободность клетки должна учитывать, что атакующий ещё на месте.
-        const stateForDef = {
+        // 1. Сначала считаем отскок атакующего (без него самого в проверке).
+        const atkRetreat = computeRetreat(
+            state,
+            { ...atk, pos: atkPos },
+            defPos,
+        );
+        atk.pos = atkRetreat;
+
+        // 2. Теперь для защитника — состояние, где атакующий УЖЕ на новой позиции.
+        const stateAfterAtk = {
             ...state,
             units: units.map((u) =>
-                u.id === atk.id ? { ...u, pos: atkPos } : u,
+                u.id === atk.id ? { ...u, pos: atkRetreat } : u,
             ),
         };
-        const defRetreat = computeRetreat(stateForDef, def, atkPos);
-
-        atk.pos = atkRetreat;
+        const defRetreat = computeRetreat(
+            stateAfterAtk,
+            { ...def, pos: defPos },
+            atkPos,
+        );
         def.pos = defRetreat;
-        // ...события
+
+        // 3. Страховка: если всё-таки совпало (например, computeRetreat вернул
+        // одинаковое «остаться на месте»), отодвигаем защитника на исходную
+        // позицию — или, если он уже там, он реально остаётся.
+        if (def.pos.x === atk.pos.x && def.pos.y === atk.pos.y) {
+            // Пробуем вернуть защитника в его исходную клетку.
+            const originalFree =
+                defPos.x !== atk.pos.x || defPos.y !== atk.pos.y;
+            if (originalFree) {
+                def.pos = defPos;
+            } else {
+                // Совсем крайний случай: защитник остаётся, атакующий сдвигается назад.
+                atk.pos = atkPos;
+            }
+        }
+
         events.push(
             { type: "UnitRetreated", unitId: atk.id, pos: { ...atk.pos } },
             { type: "UnitRetreated", unitId: def.id, pos: { ...def.pos } },

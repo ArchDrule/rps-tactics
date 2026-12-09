@@ -67,17 +67,18 @@ export class AudioManager {
     // Запускает музыку. Если ключ совпадает с текущим — ничего не делает
     // (значит, SFX и модалки не прерывают трек).
     playMusic(key, musicGlob) {
-        if (this.currentMusicKey === key && this.music && !this.music.paused) {
-            return;
-        }
-        this.currentMusicKey = key;
-
-        // Собираем список URL для этой темы из import.meta.glob.
         const prefix = `/src/assets/music/${MUSIC_TRACKS[key]}/`;
         const urls = Object.keys(musicGlob)
             .filter((p) => p.startsWith(prefix))
             .map((p) => musicGlob[p]);
         if (urls.length === 0) return;
+
+        // Уже играет нужный трек — не трогаем.
+        if (this.currentMusicKey === key && this.music && !this.music.paused) {
+            return;
+        }
+
+        this.currentMusicKey = key;
 
         const url = urls[Math.floor(Math.random() * urls.length)];
 
@@ -88,10 +89,26 @@ export class AudioManager {
         this.music = new Audio(url);
         this.music.loop = true;
         this.music.volume = this.musicVolume;
-        this.music.play().catch(() => {
-            // Браузер может заблокировать автозапуск — тогда музыка начнётся
-            // после первого клика пользователя (см. App.jsx).
-        });
+        const tryPlay = () => {
+            this.music.play().catch(() => {
+                // Запомним, что нужно доиграть после следующего клика.
+                this._pendingMusic = key;
+            });
+        };
+        tryPlay();
+
+        // Пробуем ещё раз после следующего клика пользователя.
+        if (!this._musicUnlockHandler) {
+            this._musicUnlockHandler = () => {
+                if (this._pendingMusic && this.music) {
+                    this.music.play().catch(() => {});
+                    this._pendingMusic = null;
+                }
+            };
+            document.addEventListener("click", this._musicUnlockHandler, {
+                once: false,
+            });
+        }
     }
 
     setMusicVolume(v) {
@@ -111,6 +128,13 @@ export class AudioManager {
 
     getSfxVolume() {
         return this.sfxVolume;
+    }
+
+    unlockMusic() {
+        if (this._pendingMusic && this.music) {
+            this.music.play().catch(() => {});
+            this._pendingMusic = null;
+        }
     }
 }
 

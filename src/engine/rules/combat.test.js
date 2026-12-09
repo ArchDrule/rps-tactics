@@ -323,6 +323,34 @@ describe("computeRetreat: ровно 1 клетка", () => {
         const retreat = computeRetreat(st, atk, def.pos);
         expect(retreat).toEqual({ x: 2, y: 10 }); // остался
     });
+
+    it("ничья: отскоки не накладывают юнитов друг на друга", () => {
+        const s = makeState();
+        // Ставим двух одинаковых юнитов в узком месте, чтобы отскок был
+        // вынужденно в одну и ту же клетку.
+        const atk = {
+            ...s.units[0],
+            owner: PLAYER.HUMAN,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 0 },
+        };
+        const def = {
+            ...s.units[1],
+            owner: PLAYER.AI,
+            weapon: "rock",
+            baseWeapon: "rock",
+            alive: true,
+            pos: { x: 0, y: 1 },
+        };
+        const st = { ...s, units: [atk, def] };
+        const { units } = applyBattleOutcome(st, atk.id, def.id, null);
+
+        const a = units.find((u) => u.id === atk.id);
+        const b = units.find((u) => u.id === def.id);
+        expect(a.pos).not.toEqual(b.pos); // не наложились
+    });
 });
 
 it("MOVE рядом с двумя врагами не застревает в phase battle", () => {

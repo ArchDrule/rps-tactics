@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Modal from "../common/Modal.jsx";
 import { useGameState, useGameDispatch } from "../../context/hooks.js";
 import { ACTIONS } from "../../engine/reducer.js";
 import { WEAPONS } from "../../engine/constants.js";
+import { useAudio } from "../../audio/AudioProvider.jsx";
 import "./battle.css";
 
 const PHASES = ["intro", "reveal", "clash", "result", "outro"];
@@ -17,52 +18,63 @@ const PHASE_MS = {
 export default function BattleModal() {
     const state = useGameState();
     const dispatch = useGameDispatch();
+    const audio = useAudio();
 
-    // Локальный стейт для текущего боя.
-    // Мы берем событие ОДИН РАЗ и храним его, пока модалка открыта.
     const [activeBattle, setActiveBattle] = useState(null);
     const [phaseIdx, setPhaseIdx] = useState(0);
+    const clashPlayedRef = useRef(false);
 
-    // Ищем непроигранное событие боя.
-    // Мы используем _played, чтобы не брать одно и то же событие дважды.
     const newBattleEvent = state.events.find(
         (e) => e.type === "BattleResolved" && !e._played,
     );
 
     useEffect(() => {
-        // Если открыта модалка (есть activeBattle) — мы не ищем новые события.
         if (activeBattle) return;
-
-        // Если есть новое событие — начинаем новый бой.
         if (newBattleEvent) {
-            // Помечаем событие как проигранное, чтобы больше его не брать.
-            // (Мутируем локально, так как это копия в стейте).
             newBattleEvent._played = true;
             setActiveBattle(newBattleEvent);
             setPhaseIdx(0);
+            clashPlayedRef.current = false;
         }
     }, [newBattleEvent, activeBattle]);
 
     useEffect(() => {
         if (!activeBattle) return;
-
         if (phaseIdx >= PHASES.length) {
-            // Анимация закончилась — закрываем модалку и разрешаем игру.
             setActiveBattle(null);
             dispatch({ type: ACTIONS.BATTLE_ANIMATED });
             return;
         }
-
-        const timer = setTimeout(() => {
-            setPhaseIdx((prev) => prev + 1);
-        }, PHASE_MS[PHASES[phaseIdx]]);
-
+        const timer = setTimeout(
+            () => setPhaseIdx((prev) => prev + 1),
+            PHASE_MS[PHASES[phaseIdx]],
+        );
         return () => clearTimeout(timer);
     }, [phaseIdx, activeBattle, dispatch]);
 
-    if (!activeBattle) return null;
-
     const phase = PHASES[phaseIdx] ?? "outro";
+
+    // Звук удара ровно один раз, на фазе clash.
+    // hit_* всегда с точки зрения игрока.
+    useEffect(() => {
+        if (!activeBattle) return;
+        if (phase !== "clash" || clashPlayedRef.current) return;
+        clashPlayedRef.current = true;
+
+        const attackerIsHuman = activeBattle.attackerId.startsWith("h");
+        let folder;
+        if (activeBattle.result === "draw") {
+            folder = "hit_draw";
+        } else {
+            const humanWon =
+                (activeBattle.result === "win" && attackerIsHuman) ||
+                (activeBattle.result === "lose" && !attackerIsHuman);
+            folder = humanWon ? "hit_win" : "hit_lose";
+        }
+        audio.playSfx(folder);
+    }, [phase, activeBattle, audio]);
+
+    if (!activeBattle) return null;
 
     const attackerIsHuman = activeBattle.attackerId.startsWith("h");
 
@@ -83,7 +95,6 @@ export default function BattleModal() {
 
     const humanWeapon = WEAPONS[humanWeaponId]?.label ?? "?";
 
-    // Оружие ИИ скрыто до фазы clash
     const isRevealed =
         phase === "clash" || phase === "result" || phase === "outro";
     const aiWeapon = isRevealed ? (WEAPONS[aiWeaponId]?.label ?? "?") : "?";

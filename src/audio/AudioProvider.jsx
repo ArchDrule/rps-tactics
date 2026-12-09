@@ -3,7 +3,6 @@ import { audioManager } from "./AudioManager.js";
 
 const AudioContext = createContext(null);
 
-// Глобы собирают ВСЕ файлы сразу на этапе сборки Vite.
 const sfxGlob = import.meta.glob("/src/assets/sounds/**/*.mp3", {
     eager: true,
     query: "?url",
@@ -17,11 +16,16 @@ const musicGlob = import.meta.glob("/src/assets/music/**/*.mp3", {
 
 export function AudioProvider({ children }) {
     useEffect(() => {
-        // Инициализируем контекст звука один раз. Если пользователь ещё не кликал,
-        // браузер может отложить создание AudioContext — это не критично, init()
-        // вызывается повторно при первом действии.
         audioManager.init();
         audioManager.loadSfx(sfxGlob);
+
+        // Разблокировка после первого жеста пользователя.
+        const unlock = () => {
+            audioManager.init();
+            audioManager.unlockMusic();
+        };
+        window.addEventListener("pointerdown", unlock, { once: true });
+        return () => window.removeEventListener("pointerdown", unlock);
     }, []);
 
     return (
@@ -37,7 +41,6 @@ export function useAudio() {
     return ctx;
 }
 
-// Хелпер для запуска музыки — используется в App.jsx при смене экрана.
 export function playMusicFor(screen) {
     const key = screen === "game" ? "battle" : "menu";
     audioManager.playMusic(key, musicGlob);

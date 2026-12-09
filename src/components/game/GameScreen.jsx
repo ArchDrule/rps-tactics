@@ -5,13 +5,13 @@ import { ACTIONS } from "../../engine/reducer.js";
 import { getReachableCells } from "../../engine/movement.js";
 import { usePresenter } from "../../presenter/usePresenter.js";
 import { useAiTurn } from "./useAiTurn.js";
+import { useAudioEvents } from "../../audio/useAudioEvents.js";
 import Board from "../board/Board.jsx";
 import GameHud from "./GameHud.jsx";
 import DeployModal from "./DeployModal.jsx";
 import "./gameScreen.css";
 import BattleModal from "../battle/BattleModal.jsx";
 import TargetPicker from "../battle/TargetPicker.jsx";
-import { useAudioEvents } from "../../audio/useAudioEvents.js";
 
 export default function GameScreen() {
     const state = useGameState();
@@ -34,7 +34,6 @@ export default function GameScreen() {
     const reachableSet = new Set(reachable.map((c) => `${c.x},${c.y}`));
 
     const onCellClick = (x, y) => {
-        // Блокируем, если идет анимация (есть события) или не наша фаза
         if (state.phase !== "play") return;
 
         const unit = unitByCell.get(`${x},${y}`);
@@ -60,7 +59,6 @@ export default function GameScreen() {
             />
             <DeployModal />
             <BattleModal />
-            {/* Модалка выбора цели рендерится, если phase === 'target' */}
             <TargetPicker view={view} />
         </div>
     );

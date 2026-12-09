@@ -1,6 +1,7 @@
 // Сопоставление события игры с именем папки звука.
+// Шаги (UnitMoved) намеренно не озвучиваются.
+// UnitDied тоже убран: его звук проигрывался бы раньше результата в модалке.
 export const SOUND_MAP = {
-    UnitMoved: "step",
     "BattleResolved:win": "hit_win",
     "BattleResolved:lose": "hit_lose",
     "BattleResolved:draw": "hit_draw",
@@ -8,7 +9,6 @@ export const SOUND_MAP = {
     PaperScatterPending: "scatter",
 };
 
-// Имена папок с музыкой
 export const MUSIC_TRACKS = {
     menu: "menu_theme",
     battle: "battle_theme",
