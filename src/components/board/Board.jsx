@@ -6,6 +6,8 @@ export default function Board({
     view,
     reachable = [],
     onCellClick,
+    onCellContextMenu,
+    extraTurnUnitId = null,
     showGrid = true,
 }) {
     const { board, units, selectedUnitId } = view;
@@ -34,12 +36,15 @@ export default function Board({
                             y={y}
                             terrain={cell.terrain}
                             bonus={cell.bonus}
+                            debris={cell.debris}
                             zone={getZone(y, rows)}
                             unit={unit}
+                            isExtraTurn={unit?.id === extraTurnUnitId}
                             isSelected={unit?.id === selectedUnitId}
                             isReachable={reachableSet.has(k)}
                             isFogged={view.visible ? !view.visible.has(k) : false}
                             onClick={onCellClick}
+                            onContextMenu={onCellContextMenu}
                         />
                     );
                 }),

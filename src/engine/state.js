@@ -90,8 +90,12 @@ export function createInitialState(board, rngState) {
         selectedUnitId: null,
         uiBusy: false,
         events: [],
-        pendingBattle: null, // заготовка шага 4
-        extraTurn: null, // заготовка шага 4
+        pendingBattle: null,
+        pendingScatter: null,
+        pendingWeapon: null,
+        pendingSwap: null,
+        knownWeapons: {},
+        extraTurn: null,
         log: [],
     };
 }

@@ -22,5 +22,5 @@ export function useAiTurn() {
         const [action, newRng] = chooseAiAction(view, state.rngState);
         dispatch({ type: ACTIONS.AI_ACTION, action, rngState: newRng });
         actingRef.current = false;
-    }, [state.activePlayer, state.phase, state.turnCounter, dispatch]);
+    }, [state.activePlayer, state.phase, state.turnCounter, state.extraTurn, dispatch]);
 }

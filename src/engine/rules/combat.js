@@ -9,7 +9,6 @@ import { inBounds } from "../grid.js";
  * @returns {{ result: 'win' | 'lose' | 'draw', winnerWeapon: string | null, loserWeapon: string | null, reason: string }}
  */
 export function resolveBattle(attackerWeaponId, defenderWeaponId) {
-    console.log("WEAPONS keys:", Object.keys(WEAPONS || {}));
     const a = WEAPONS[attackerWeaponId];
     const d = WEAPONS[defenderWeaponId];
     if (!a || !d) {
@@ -161,7 +160,7 @@ export function hasLineOfSight(board, a, b) {
  *   targets — id врагов в радиусе атаки с LOS
  *   breakthrough — юнит на краю зоны противника (заготовка под BREAKTHROUGH_BEFORE_BATTLE)
  */
-export function findAutoBattleTargets(state, unitId) {
+export function findAutoBattleTargets(state, unitId, fromPos = null) {
     const unit = state.units.find((u) => u.id === unitId && u.alive);
     if (!unit) return { targets: [], breakthrough: false };
 
@@ -172,7 +171,20 @@ export function findAutoBattleTargets(state, unitId) {
     state.units.forEach((other) => {
         if (!other.alive || other.owner !== enemyOwner) return;
         const d = chebyshev(unit.pos, other.pos);
-        if (d > range) return;
+        const enemyRange = attackRange(other.weapon);
+        if (d > Math.max(range, enemyRange)) return;
+        // Бой начинается при намеренном пересечении границы зоны поражения:
+        // либо ходящий юнит вошёл в собственную дальность атаки, либо вошёл
+        // в дальность атаки противника. Проверяем каждую зону отдельно:
+        // дальности оружия могут отличаться (например, Камень против Бумаги).
+        // Простое появление юнита в зоне после исхода другого боя не вызывает
+        // этот код и потому не запускает цепочку автоматических боёв.
+        if (fromPos) {
+            const previousDistance = chebyshev(fromPos, other.pos);
+            const enteredOwnAttackRange = previousDistance > range && d <= range;
+            const enteredEnemyThreatRange = previousDistance > enemyRange && d <= enemyRange;
+            if (!enteredOwnAttackRange && !enteredEnemyThreatRange) return;
+        }
         if (!hasLineOfSight(state.board, unit.pos, other.pos)) return;
         targets.push(other.id);
     });
@@ -270,18 +282,19 @@ export function applyBattleOutcome(
         const w = WEAPONS[atk.weapon];
         const ranged = w.range >= 2 && RULES.RANGED_WINNER_STAYS;
 
-        def.alive = false;
-        events.push({
-            type: "UnitDied",
-            unitId: defenderId,
-            weapon: def.baseWeapon,
-            pos: { ...def.pos },
-        });
-        // Камень (дальность 2) остаётся на месте; Ножницы/Бумага — занимают клетку.
-        if (!ranged) atk.pos = { ...def.pos };
+        const shielded = (def.effects || []).some((effect) => effect.type === "shield");
+        if (shielded) {
+            def.effects = def.effects.filter((effect) => effect.type !== "shield");
+            events.push({ type: "ShieldConsumed", unitId: defenderId, pos: { ...def.pos } });
+        } else {
+            def.alive = false;
+            events.push({ type: "UnitDied", unitId: defenderId, weapon: def.baseWeapon, pos: { ...def.pos } });
+            // Камень (дальность 2) остаётся на месте; остальные занимают клетку.
+            if (!ranged) atk.pos = { ...def.pos };
+        }
 
-        // Бумага защищалась и проиграла — рассыпание (заготовка).
-        if (WEAPONS[def.baseWeapon]?.scatterOnLose) {
+        // Бумага рассыпается только при реальной гибели.
+        if (!shielded && WEAPONS[def.weapon]?.scatterOnLose) {
             events.push({
                 type: "PaperScatterPending",
                 ownerId: def.owner,
@@ -297,17 +310,18 @@ export function applyBattleOutcome(
         const w = WEAPONS[def.weapon];
         const ranged = w.range >= 2 && RULES.RANGED_WINNER_STAYS;
 
-        atk.alive = false;
-        events.push({
-            type: "UnitDied",
-            unitId: attackerId,
-            weapon: atk.baseWeapon,
-            pos: { ...atk.pos },
-        });
-        if (!ranged) def.pos = { ...atk.pos };
+        const shielded = (atk.effects || []).some((effect) => effect.type === "shield");
+        if (shielded) {
+            atk.effects = atk.effects.filter((effect) => effect.type !== "shield");
+            events.push({ type: "ShieldConsumed", unitId: attackerId, pos: { ...atk.pos } });
+        } else {
+            atk.alive = false;
+            events.push({ type: "UnitDied", unitId: attackerId, weapon: atk.baseWeapon, pos: { ...atk.pos } });
+            if (!ranged) def.pos = { ...atk.pos };
+        }
 
-        // Бумага атаковала и проиграла — рассыпание (заготовка).
-        if (WEAPONS[atk.baseWeapon]?.scatterOnLose) {
+        // Бумага рассыпается только при реальной гибели.
+        if (!shielded && WEAPONS[atk.weapon]?.scatterOnLose) {
             events.push({
                 type: "PaperScatterPending",
                 ownerId: atk.owner,

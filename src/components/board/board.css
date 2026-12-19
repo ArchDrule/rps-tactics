@@ -92,4 +92,32 @@
 /* Опционально: лёгкая текстура/шум, чтобы туман не был плоским. */
 .cell--fogged {
   /* Ничего не меняем, чтобы клетка сохраняла цвет зоны. */
+}.cell__debris { color: #d7d0bc; font-size: 24px; font-weight: 900; text-shadow: 1px 1px #5b5140; }
+
+.scatter-board {
+  --cell: 48px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell));
+  width: max-content;
+  max-width: 100%;
+  border: 2px solid #596174;
+  margin: 14px auto;
+}
+.scatter-board .cell { border: 1px solid rgba(255,255,255,.13); padding: 0; color: inherit; }
+.scatter-board .cell:disabled { cursor: default; opacity: 1; }
+.scatter-board .scatter-cell--pickable { cursor: pointer; box-shadow: inset 0 0 0 1px rgba(104,169,255,.32); }
+.scatter-board .scatter-cell--active { outline: 3px solid #f2c14e; outline-offset: -3px; background: #66551e; }
+.scatter-board .scatter-cell--origin { box-shadow: inset 0 0 0 3px #f0a45b; }
+.scatter-origin-mark { color: #ffbd7b; font-size: 24px; font-weight: 900; }
+
+.cell__unit--extra-turn {
+  background: #f2c94c !important;
+  color: #352a08 !important;
+  box-shadow: 0 0 0 3px rgba(242, 201, 76, 0.42), 0 0 14px rgba(242, 201, 76, 0.9);
+  animation: extra-turn-pulse 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes extra-turn-pulse {
+  from { filter: brightness(0.92); }
+  to { filter: brightness(1.2); }
 }

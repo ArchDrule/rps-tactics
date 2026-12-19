@@ -22,14 +22,14 @@ const keyOf = (x, y) => `${x},${y}`;
  * }}
  */
 export function makeObservation(state, player) {
-    const visible = getVisibleCells(state, player);
+    const visible = new Set(getVisibleCells(state, player));
 
     // Доска: невидимые клетки скрываем (bonus = null, если не видно).
     const board = state.board.map((row, y) =>
         row.map((cell, x) => {
             const k = keyOf(x, y);
             if (!visible.has(k)) {
-                return { terrain: "empty", bonus: null, debris: null };
+                return { terrain: "empty", bonus: null, debris: cell.debris };
             }
             return {
                 terrain: cell.terrain,
@@ -39,15 +39,17 @@ export function makeObservation(state, player) {
         }),
     );
 
-    // Юниты: свои — всегда (с оружием), враги — только видимые (оружие скрыто).
+    // Свои юниты видны всегда; вражеские — только в обычной зоне видимости.
+    // Разведка раскрывает оружие, но никогда не раскрывает позицию в тумане войны.
     const units = state.units
         .filter((u) => u.alive)
-        .filter(
-            (u) => u.owner === player || visible.has(keyOf(u.pos.x, u.pos.y)),
-        )
+        .filter((u) => u.owner === player || visible.has(keyOf(u.pos.x, u.pos.y)))
         .map((u) => {
             if (u.owner === player) return { ...u };
-            return { ...u, weapon: "unknown", baseWeapon: "unknown" };
+            const known = state.knownWeapons?.[`${player}:${u.id}`];
+            return known
+                ? { ...u, weapon: known, baseWeapon: known }
+                : { ...u, weapon: "unknown", baseWeapon: "unknown" };
         });
 
     return {
@@ -63,5 +65,9 @@ export function makeObservation(state, player) {
         visible,
         log: state.log,
         pendingBattle: state.pendingBattle,
+        pendingScatter: state.pendingScatter,
+        pendingWeapon: state.pendingWeapon,
+        pendingSwap: state.pendingSwap,
+        extraTurn: state.extraTurn,
     };
 }

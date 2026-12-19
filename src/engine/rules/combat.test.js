@@ -770,3 +770,87 @@ describe("автоматическое завершение хода", () => {
         expect(s1.activePlayer).toBe(PLAYER.HUMAN);
     });
 });
+
+describe("автобой только при намеренном входе в радиус", () => {
+    it("не запускает повторный бой, если враг уже был в радиусе до шага", () => {
+        const s = makeState("no-chain");
+        const attacker = s.units.find((u) => u.owner === PLAYER.HUMAN);
+        const defender = s.units.find((u) => u.owner === PLAYER.AI);
+        s.board = s.board.map((row) => row.map(() => ({ terrain: "empty", bonus: null, debris: null })));
+        attacker.weapon = "rock";
+        defender.weapon = "rock";
+        attacker.pos = { x: 2, y: 5 };
+        defender.pos = { x: 4, y: 5 };
+        const moved = { ...attacker.pos, x: 3 };
+        const next = { ...s, units: s.units.map((u) => u.id === attacker.id ? { ...u, pos: moved } : u) };
+        expect(findAutoBattleTargets(next, attacker.id, attacker.pos).targets).toEqual([]);
+    });
+
+    it("запускает бой, когда юнит сам входит в радиус атаки", () => {
+        const s = makeState("enter-range");
+        const attacker = s.units.find((u) => u.owner === PLAYER.HUMAN);
+        const defender = s.units.find((u) => u.owner === PLAYER.AI);
+        s.board = s.board.map((row) => row.map(() => ({ terrain: "empty", bonus: null, debris: null })));
+        attacker.weapon = "rock";
+        attacker.pos = { x: 1, y: 5 };
+        defender.pos = { x: 4, y: 5 };
+        const next = { ...s, units: s.units.map((u) => u.id === attacker.id ? { ...u, pos: { x: 2, y: 5 } } : u) };
+        expect(findAutoBattleTargets(next, attacker.id, attacker.pos).targets).toContain(defender.id);
+    });
+
+    it("Камень может выбрать соседнюю клетку рядом с врагом", () => {
+        const s = makeState("rock-adjacent");
+        const attacker = s.units.find((u) => u.owner === PLAYER.HUMAN);
+        const defender = s.units.find((u) => u.owner === PLAYER.AI);
+        s.board = s.board.map((row) => row.map(() => ({ terrain: "empty", bonus: null, debris: null })));
+        attacker.weapon = "rock";
+        attacker.pos = { x: 2, y: 5 };
+        defender.pos = { x: 4, y: 5 };
+        const cells = getReachableCells(s, attacker.id);
+        expect(cells.some((c) => c.x === 3 && c.y === 5)).toBe(true);
+    });
+});
+
+describe("бой при намеренном входе в зону поражения противника", () => {
+    it("начинает бой, когда юнит входит в дальность атаки врага, даже если сам уже мог атаковать", () => {
+        const s = makeState("enter-enemy-threat-range");
+        const attacker = s.units.find((u) => u.owner === PLAYER.HUMAN);
+        const defender = s.units.find((u) => u.owner === PLAYER.AI);
+        s.board = s.board.map((row) => row.map(() => ({ terrain: "empty", bonus: null, debris: null })));
+        attacker.weapon = "rock"; // дальность 2
+        defender.weapon = "paper"; // дальность 1
+        attacker.pos = { x: 1, y: 5 };
+        defender.pos = { x: 3, y: 5 };
+        const fromPos = { ...attacker.pos };
+        const next = { ...s, units: s.units.map((u) => u.id === attacker.id ? { ...u, pos: { x: 2, y: 5 } } : u) };
+        expect(findAutoBattleTargets(next, attacker.id, fromPos).targets).toContain(defender.id);
+    });
+
+    it("начинает бой, когда юнит входит в свою дальность атаки", () => {
+        const s = makeState("enter-own-attack-range");
+        const attacker = s.units.find((u) => u.owner === PLAYER.HUMAN);
+        const defender = s.units.find((u) => u.owner === PLAYER.AI);
+        s.board = s.board.map((row) => row.map(() => ({ terrain: "empty", bonus: null, debris: null })));
+        attacker.weapon = "paper";
+        defender.weapon = "rock";
+        attacker.pos = { x: 1, y: 5 };
+        defender.pos = { x: 3, y: 5 };
+        const fromPos = { ...attacker.pos };
+        const next = { ...s, units: s.units.map((u) => u.id === attacker.id ? { ...u, pos: { x: 2, y: 5 } } : u) };
+        expect(findAutoBattleTargets(next, attacker.id, fromPos).targets).toContain(defender.id);
+    });
+
+    it("не запускает бой, если перемещение не пересекло ни одну границу зоны атаки", () => {
+        const s = makeState("already-inside-threat");
+        const attacker = s.units.find((u) => u.owner === PLAYER.HUMAN);
+        const defender = s.units.find((u) => u.owner === PLAYER.AI);
+        s.board = s.board.map((row) => row.map(() => ({ terrain: "empty", bonus: null, debris: null })));
+        attacker.weapon = "rock";
+        defender.weapon = "rock";
+        attacker.pos = { x: 1, y: 5 };
+        defender.pos = { x: 3, y: 5 };
+        const fromPos = { ...attacker.pos };
+        const next = { ...s, units: s.units.map((u) => u.id === attacker.id ? { ...u, pos: { x: 2, y: 5 } } : u) };
+        expect(findAutoBattleTargets(next, attacker.id, fromPos).targets).toEqual([]);
+    });
+});

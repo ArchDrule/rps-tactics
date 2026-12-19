@@ -15,7 +15,8 @@ import { nextFloat } from "../engine/rng.js";
 export function chooseAiAction(view, rngState) {
     let s = rngState;
     const me = view.activePlayer;
-    const myUnits = view.units.filter((u) => u.alive && u.owner === me);
+    const myUnits = view.units.filter((u) => u.alive && u.owner === me &&
+        (!view.extraTurn || u.id === view.extraTurn.unitId));
     if (myUnits.length === 0) return [{ type: ACTIONS.END_TURN }, s];
 
     const rows = view.board.length;
@@ -37,7 +38,7 @@ export function chooseAiAction(view, rngState) {
                         : u,
                 ),
             };
-            const { targets } = findAutoBattleTargets(tempView, unit.id);
+            const { targets } = findAutoBattleTargets(tempView, unit.id, unit.pos);
 
             let score;
             let noise;

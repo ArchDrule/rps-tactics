@@ -1,7 +1,6 @@
 import { RULES, DIRECTIONS } from "./constants.js";
 import { inBounds } from "./grid.js";
 import { unitAt } from "./state.js";
-import { findAutoBattleTargets } from "./rules/combat.js";
 
 export function isCellWalkable(state, x, y) {
     if (!inBounds(state.board, x, y)) return false;
@@ -104,10 +103,10 @@ export function getReachableCells(view, unitId) {
                         u.id === unitId ? { ...u, pos: { x: nx, y: ny } } : u,
                     ),
                 };
-                const { targets } = findAutoBattleTargets(tempView, unitId);
-                if (targets.length === 0) {
-                    next.push({ x: nx, y: ny, steps });
-                }
+                // Не обрываем маршрут на дистанции атаки. В частности,
+                // Камень может выбрать соседнюю клетку рядом с врагом,
+                // хотя также сохраняет возможность атаковать с дистанции 2.
+                next.push({ x: nx, y: ny, steps });
             }
         }
         frontier = next;

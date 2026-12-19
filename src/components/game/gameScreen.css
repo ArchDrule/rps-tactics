@@ -3,4 +3,11 @@
     gap: 32px;
     align-items: flex-start;
     flex-wrap: wrap;
-}
+}.scatter-grid, .weapon-pick-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.scatter-cell--active { outline: 2px solid #e6c45a; background: #66551e; }
+.exchange-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; margin-top: 12px; background: #202532; border: 1px solid #343b4b; border-radius: 6px; }
+.exchange-panel select { max-width: 180px; padding: 6px; background: #171b24; color: inherit; border: 1px solid #42495b; }
+.exchange-panel small { width: 100%; color: #aab0c4; }
+.exchange-options { display: grid; gap: 8px; min-width: 240px; }
+.exchange-options button { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 12px; background: #202a3a; color: inherit; border: 1px solid #46536b; border-radius: 5px; cursor: pointer; }
+.exchange-options button:hover { background: #2b3a51; }

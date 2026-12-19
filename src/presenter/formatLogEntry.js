@@ -73,7 +73,7 @@ export function formatLogEntry(event, me = PLAYER.HUMAN) {
         // Задел под будущие события (бонусы):
         case "BonusScout":
             return isMine(event.unitId)
-                ? `${weaponName(event.weapon)}: разведка (открыты враги в радиусе 6)`
+                ? `${weaponName(event.weapon)}: разведка (разведано оружие врагов в радиусе 5)`
                 : null;
         case "BonusWeapon":
             return isMine(event.unitId)
@@ -83,6 +83,12 @@ export function formatLogEntry(event, me = PLAYER.HUMAN) {
             return isMine(event.unitId)
                 ? `${weaponName(event.weapon)}: сюрприз — ${event.description ?? "неизвестный эффект"}`
                 : null;
+        case "PaperScattered":
+            return event.ownerId === me ? `Бумага создала препятствия: ${event.positions.map((p) => `(${p.x},${p.y})`).join(", ") || "нет доступных клеток"}` : null;
+        case "WeaponPicked":
+            return isMine(event.unitId) ? `Подобрано оружие: ${weaponName(event.weapon)}` : null;
+        case "WeaponsExchanged":
+            return isMine(event.firstId) ? `Обмен оружием между ${event.firstId} и ${event.secondId}` : null;
 
         default:
             return null;

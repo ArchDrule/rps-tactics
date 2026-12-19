@@ -34,6 +34,8 @@
  * @property {string} baseWeapon  id базового оружия (к нему возврат после двойного)
  * @property {number} swapCooldown
  * @property {boolean} alive
+ * @property {Array<{type: string}>} effects
+ * @property {boolean} movedThisTurn
  */
 
 /**
@@ -57,6 +59,10 @@
  * @property {Array<Object>} events           // события последнего действия (см. шаг 5)
  * @property {null | { attackerId: string, targets: string[], fromPos: {x:number,y:number} }} pendingBattle
  * @property {null | { unitId: string, chain: number }} extraTurn
+ * @property {null | { ownerId: PlayerId, pos: Pos }} pendingScatter
+ * @property {null | { unitId: string, options: string[], fromPos?: Pos }} pendingWeapon
+ * @property {null | { unitId: string, ownerId: PlayerId, availableAt: number }} pendingSwap
+ * @property {Object<string, string>} knownWeapons
  */
 
 export {};
