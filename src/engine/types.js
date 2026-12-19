@@ -33,6 +33,7 @@
  * @property {string} weapon      id текущего оружия
  * @property {string} baseWeapon  id базового оружия (к нему возврат после двойного)
  * @property {number} swapCooldown
+ * @property {boolean} cursed      перманентный запрет смены и обмена оружия
  * @property {boolean} alive
  * @property {Array<{type: string}>} effects
  * @property {boolean} movedThisTurn

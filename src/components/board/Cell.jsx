@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { BONUSES } from "../../engine/constants.js";
+import { hasLineOfSight } from "../../engine/rules/combat.js";
 
 const WEAPON_SHORT = {
     rock: "К",
@@ -19,12 +20,19 @@ function Cell({
     debris,
     zone,
     unit,
+    weaponLabel,
+    beatsDescription,
     isSelected,
     isReachable,
     isFogged,
     onClick,
     onContextMenu,
     isExtraTurn = false,
+    isCursed = false,
+    isMercenary = false,
+    mercenaryTurnsRemaining = 0,
+    hasDoubleWeapon = false,
+    isShielded = false,
 }) {
     const cls = [
         "cell",
@@ -48,9 +56,34 @@ function Cell({
             {!isFogged && bonus && (
                 <span className="cell__bonus">{BONUSES[bonus].symbol}</span>
             )}
-            {debris && <span className="cell__debris" title="Обломки бумаги">▧</span>}
+            {debris && (
+                <span className="cell__debris" title="Обломки бумаги">
+                    ▧
+                </span>
+            )}
             {unit && (
-                <span className={`cell__unit cell__unit--${unit.owner}${isExtraTurn ? " cell__unit--extra-turn" : ""}`} title={isExtraTurn ? "Доступен дополнительный ход" : undefined}>
+                <span
+                    className={`cell__unit cell__unit--${unit.owner}${isExtraTurn ? " cell__unit--extra-turn" : ""}${isCursed ? " cell__unit--cursed" : ""}${isMercenary ? " cell__unit--mercenary" : ""}${hasDoubleWeapon ? " cell__unit--double-weapon" : ""}${isShielded ? " cell__unit--shielded" : ""}`}
+                    title={
+                        [
+                            isExtraTurn ? "Доступен дополнительный ход" : "",
+                            isCursed
+                                ? "Перманентное проклятие: нельзя менять оружие"
+                                : "",
+                            isMercenary
+                                ? `Временный наёмник: осталось ходов — ${mercenaryTurnsRemaining}`
+                                : "",
+                            isShielded
+                                ? "Временный щит: поглощает одно поражение в бою"
+                                : "",
+                            hasDoubleWeapon
+                                ? `Двойное оружие: ${weaponLabel}\n${beatsDescription}`
+                                : "",
+                        ]
+                            .filter(Boolean)
+                            .join("\n") || undefined
+                    }
+                >
                     {WEAPON_SHORT[unit.weapon] || "?"}
                 </span>
             )}

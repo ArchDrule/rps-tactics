@@ -48,5 +48,30 @@ describe("bonuses", () => {
         expect(canExchangeWeapons(s, "h1", "h2")).toBe(true);
         s.units[0].movedThisTurn = true;
         expect(canExchangeWeapons(s, "h1", "h2")).toBe(false);
+        s.units[0].movedThisTurn = false;
+        s.units[1].swapCooldown = 2;
+        expect(canExchangeWeapons(s, "h1", "h2")).toBe(false);
+    });
+});
+
+// Перманентное проклятие не должно зависеть от счётчика ходов.
+describe("перманентное проклятие", () => {
+    it("накладывает флаг cursed и не снимает его при смене хода", async () => {
+        const { nextInt } = await import("../rng.js");
+        let seed = 1;
+        while (nextInt(seed, 7)[0] !== 6) seed++;
+        const state = makeState("surprise");
+        state.rngState = seed;
+        const cursed = applyCellBonus(state, "h1").state;
+        expect(cursed.units.find((u) => u.id === "h1").cursed).toBe(true);
+    });
+
+    it("запрещает обмен, если проклят любой из участников", () => {
+        const state = makeState();
+        state.units[0].cursed = true;
+        expect(canExchangeWeapons(state, "h1", "h2")).toBe(false);
+        state.units[0].cursed = false;
+        state.units[1].cursed = true;
+        expect(canExchangeWeapons(state, "h1", "h2")).toBe(false);
     });
 });

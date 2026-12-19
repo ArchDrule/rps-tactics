@@ -87,3 +87,43 @@ describe("актуальность разведданных об оружии", 
         expect(view.units.find((unit) => unit.id === "h1").weapon).toBe("rock");
     });
 });
+
+
+describe("проклятие запрета смены оружия", () => {
+    it("блокирует обмен оружием, если проклят хотя бы один союзник", () => {
+        const state = makeState();
+        state.units = state.units.map((unit) => unit.id === "h1" ? { ...unit, cursed: true } : unit);
+        const next = reducer(state, { type: ACTIONS.EXCHANGE_WEAPONS, firstId: "h1", secondId: "h2" });
+        expect(next.units.find((u) => u.id === "h1").weapon).toBe("rock");
+        expect(next.units.find((u) => u.id === "h2").weapon).toBe("paper");
+    });
+
+    it("разрешает подобрать оружие с бонусной клетки, не снимая проклятие", () => {
+        const state = makeState();
+        state.phase = "weapon";
+        state.pendingWeapon = { unitId: "h1", options: ["paper"] };
+        state.units = state.units.map((unit) => unit.id === "h1" ? { ...unit, cursed: true } : unit);
+        const next = reducer(state, { type: ACTIONS.CHOOSE_BONUS_WEAPON, weapon: "paper" });
+        const unit = next.units.find((u) => u.id === "h1");
+        expect(unit.weapon).toBe("paper");
+        expect(unit.cursed).toBe(true);
+    });
+
+    it("не позволяет проклятому юниту выполнить прямую смену оружия", () => {
+        const state = makeState();
+        state.pendingSwap = { unitId: "h1", ownerId: "human", availableAt: 1 };
+        state.units = state.units.map((unit) => unit.id === "h1" ? { ...unit, cursed: true } : unit);
+        const next = reducer(state, { type: ACTIONS.SWAP_WEAPON, unitId: "h1", weapon: "paper" });
+        expect(next.units.find((u) => u.id === "h1").weapon).toBe("rock");
+        expect(next.pendingSwap).not.toBeNull();
+    });
+
+    it("не создаёт возможность сменить оружие после победы проклятого юнита", () => {
+        const state = makeState();
+        state.units = state.units.map((unit) => unit.id === "h1"
+            ? { ...unit, weapon: "paper", baseWeapon: "paper", cursed: true }
+            : unit.id === "a1" ? { ...unit, weapon: "rock", baseWeapon: "rock" } : unit);
+        const next = reducer(state, { type: ACTIONS.ATTACK, attackerId: "h1", defenderId: "a1" });
+        expect(next.pendingSwap).toBeNull();
+    });
+});

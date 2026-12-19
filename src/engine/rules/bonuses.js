@@ -80,14 +80,14 @@ export function applyCellBonus(state, unitId) {
         } else if (index === 5) {
             const [weaponIndex, rng2] = nextInt(next.rngState, BASE_WEAPON_IDS.length);
             const weapon = BASE_WEAPON_IDS[weaponIndex];
-            const units = next.units.map((u) => u.id === unitId ? { ...u, weapon, baseWeapon: weapon, swapCooldown: 0 } : u);
+            const units = next.units.map((u) => u.id === unitId ? { ...u, weapon, baseWeapon: weapon } : u);
             const knownWeapons = Object.fromEntries(Object.entries(next.knownWeapons || {}).filter(([key]) => !key.endsWith(`:${unitId}`)));
             next = { ...next, units, knownWeapons, rngState: rng2 };
             events.push({ type: "BonusSurprise", unitId, weapon, effect: "random-weapon", description: `случайное оружие: ${WEAPONS[weapon].label}` });
         } else {
-            const units = next.units.map((u) => u.id === unitId ? { ...u, swapCooldown: Math.max(u.swapCooldown || 0, 3) } : u);
+            const units = next.units.map((u) => u.id === unitId ? { ...u, cursed: true, swapCooldown: 0 } : u);
             next = { ...next, units };
-            events.push({ type: "BonusSurprise", unitId, weapon: unit.weapon, effect: "curse", description: "проклятие: нельзя менять оружие три хода" });
+            events.push({ type: "BonusSurprise", unitId, weapon: unit.weapon, effect: "curse", description: "перманентное проклятие: нельзя менять оружие" });
         }
     }
     return { state: { ...next, events: [...next.events, ...events] }, events };
@@ -100,5 +100,6 @@ export function canExchangeWeapons(state, firstId, secondId) {
     if (!a || !b || a.id === b.id || a.owner !== state.activePlayer || b.owner !== a.owner) return false;
     if (Math.max(Math.abs(a.pos.x - b.pos.x), Math.abs(a.pos.y - b.pos.y)) !== 1) return false;
     if (a.movedThisTurn || b.movedThisTurn) return false;
+    if (a.cursed || b.cursed || (a.swapCooldown || 0) > 0 || (b.swapCooldown || 0) > 0) return false;
     return WEAPONS[a.weapon]?.kind === "base" && WEAPONS[b.weapon]?.kind === "base";
 }

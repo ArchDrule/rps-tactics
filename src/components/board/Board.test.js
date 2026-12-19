@@ -73,3 +73,48 @@ describe("<Board />", () => {
         expect(htmlWithUnit).toContain("cell__unit--human");
     });
 });
+
+
+describe("обозначение проклятия", () => {
+    it("добавляет юниту пурпурный класс проклятия", () => {
+        const unit = { id: "h1", owner: "human", pos: { x: 0, y: preset.rows - 1 }, weapon: "rock", alive: true, cursed: true };
+        const html = renderToStaticMarkup(createElement(Board, { view: { ...view, units: [unit] } }));
+        expect(html).toContain("cell__unit--cursed");
+        expect(html).toContain("Перманентное проклятие");
+    });
+});
+
+
+describe("визуальные маркеры бонусов", () => {
+    const bonusBoard = generateBoard(makeSeed("bonus-ui"), MAP_PRESETS.standard).board;
+    const renderUnit = (unit, turnCounter = { human: 1, ai: 1 }) =>
+        renderToStaticMarkup(createElement(Board, {
+            view: { board: bonusBoard, units: [unit], selectedUnitId: null, visible: new Set(), turnCounter },
+        }));
+
+    it("показывает белую обводку наёмника и оставшееся число ходов", () => {
+        const unit = {
+            id: "m1", owner: "human", pos: { x: 0, y: preset.rows - 1 },
+            weapon: "rock", alive: true, mercenary: true, expiresAt: 5,
+        };
+        const html = renderUnit(unit, { human: 1, ai: 1 });
+        expect(html).toContain("cell__unit--mercenary");
+        expect(html).toContain("осталось ходов — 3");
+    });
+
+    it("показывает зелёную обводку для двойного оружия", () => {
+        const unit = {
+            id: "h1", owner: "human", pos: { x: 0, y: preset.rows - 1 },
+            weapon: "spear", alive: true,
+        };
+        expect(renderUnit(unit)).toContain("cell__unit--double-weapon");
+    });
+
+    it("убирает маркер двойного оружия после его поломки", () => {
+        const unit = {
+            id: "h1", owner: "human", pos: { x: 0, y: preset.rows - 1 },
+            weapon: "rock", alive: true,
+        };
+        expect(renderUnit(unit)).not.toContain("cell__unit--double-weapon");
+    });
+});

@@ -108,8 +108,6 @@ export function reducer(state, action) {
             if (next.phase === "weapon") {
                 next = { ...next, pendingWeapon: { ...next.pendingWeapon, fromPos } };
                 if (state.activePlayer === PLAYER.AI) {
-                    const current = next.units.find((u) => u.id === action.unitId);
-                    if ((current?.swapCooldown || 0) > 0) return reducer(next, { type: ACTIONS.SKIP_BONUS_WEAPON });
                     const [index, rngState] = nextInt(next.rngState, next.pendingWeapon.options.length);
                     return reducer({ ...next, rngState }, { type: ACTIONS.CHOOSE_BONUS_WEAPON, weapon: next.pendingWeapon.options[index] });
                 }
@@ -229,11 +227,12 @@ export function reducer(state, action) {
             const winner = winnerId
                 ? units.find((u) => u.id === winnerId)
                 : null;
-            const pendingSwap = winner ? {
+            // Проклятие блокирует смену оружия после победы, но не подбор с бонусной клетки.
+            const pendingSwap = winner && !winner.cursed && (winner.swapCooldown || 0) <= 0 ? {
                 unitId: winner.id,
                 ownerId: winner.owner,
                 availableAt: state.turnCounter[winner.owner] + 1,
-            } : state.pendingSwap ?? null;
+            } : winner ? null : state.pendingSwap ?? null;
             const battleState = { ...afterBattle, pendingSwap };
             const winsWithScissors =
                 winner && WEAPONS[winner.weapon]?.extraTurnOnWin;
@@ -411,10 +410,11 @@ export function reducer(state, action) {
             const { unitId, options } = state.pendingWeapon;
             if (!options.includes(action.weapon) || !WEAPONS[action.weapon]) return state;
             const currentUnit = state.units.find((u) => u.id === unitId);
-            if (!currentUnit || (currentUnit.swapCooldown || 0) > 0) return state;
+            if (!currentUnit) return state;
             const units = state.units.map((u) => u.id === unitId
                 ? { ...u, weapon: action.weapon, baseWeapon: WEAPONS[action.weapon].kind === "base" ? action.weapon : u.baseWeapon,
-                    swapCooldown: RULES.WEAPON_SWAP_COOLDOWN + 1 }
+                    // Подбор разрешён даже под проклятием; его оставшееся время сохраняется.
+                    swapCooldown: (u.swapCooldown || 0) > 0 ? u.swapCooldown : RULES.WEAPON_SWAP_COOLDOWN + 1 }
                 : u);
             const next = { ...invalidateWeaponIntel(state, [unitId]), units, phase: "play", pendingWeapon: null,
                 events: [...state.events, { type: "WeaponPicked", unitId, weapon: action.weapon }] };
@@ -448,7 +448,7 @@ export function reducer(state, action) {
                 state.turnCounter[state.activePlayer] < pending.availableAt ||
                 pending.unitId !== action.unitId || !isHumanBaseWeapon(action.weapon)) return state;
             const unit = state.units.find((u) => u.id === pending.unitId && u.alive);
-            if (!unit || (unit.swapCooldown || 0) > 0) return state;
+            if (!unit || unit.cursed || (unit.swapCooldown || 0) > 0) return state;
             const units = state.units.map((u) => u.id === unit.id
                 ? { ...u, weapon: action.weapon, baseWeapon: action.weapon, swapCooldown: RULES.WEAPON_SWAP_COOLDOWN + 1 }
                 : u);

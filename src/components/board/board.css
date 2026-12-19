@@ -86,13 +86,21 @@
   position: absolute;
   inset: 0;
   background: rgba(255, 255, 255, 0.55);
-  pointer-events: none; /* клики проходят сквозь */
+  pointer-events: none;
+  /* клики проходят сквозь */
 }
 
 /* Опционально: лёгкая текстура/шум, чтобы туман не был плоским. */
 .cell--fogged {
   /* Ничего не меняем, чтобы клетка сохраняла цвет зоны. */
-}.cell__debris { color: #d7d0bc; font-size: 24px; font-weight: 900; text-shadow: 1px 1px #5b5140; }
+}
+
+.cell__debris {
+  color: #d7d0bc;
+  font-size: 24px;
+  font-weight: 900;
+  text-shadow: 1px 1px #5b5140;
+}
 
 .scatter-board {
   --cell: 48px;
@@ -103,12 +111,38 @@
   border: 2px solid #596174;
   margin: 14px auto;
 }
-.scatter-board .cell { border: 1px solid rgba(255,255,255,.13); padding: 0; color: inherit; }
-.scatter-board .cell:disabled { cursor: default; opacity: 1; }
-.scatter-board .scatter-cell--pickable { cursor: pointer; box-shadow: inset 0 0 0 1px rgba(104,169,255,.32); }
-.scatter-board .scatter-cell--active { outline: 3px solid #f2c14e; outline-offset: -3px; background: #66551e; }
-.scatter-board .scatter-cell--origin { box-shadow: inset 0 0 0 3px #f0a45b; }
-.scatter-origin-mark { color: #ffbd7b; font-size: 24px; font-weight: 900; }
+
+.scatter-board .cell {
+  border: 1px solid rgba(255, 255, 255, .13);
+  padding: 0;
+  color: inherit;
+}
+
+.scatter-board .cell:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.scatter-board .scatter-cell--pickable {
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(104, 169, 255, .32);
+}
+
+.scatter-board .scatter-cell--active {
+  outline: 3px solid #f2c14e;
+  outline-offset: -3px;
+  background: #66551e;
+}
+
+.scatter-board .scatter-cell--origin {
+  box-shadow: inset 0 0 0 3px #f0a45b;
+}
+
+.scatter-origin-mark {
+  color: #ffbd7b;
+  font-size: 24px;
+  font-weight: 900;
+}
 
 .cell__unit--extra-turn {
   background: #f2c94c !important;
@@ -118,6 +152,73 @@
 }
 
 @keyframes extra-turn-pulse {
-  from { filter: brightness(0.92); }
-  to { filter: brightness(1.2); }
+  from {
+    filter: brightness(0.92);
+  }
+
+  to {
+    filter: brightness(1.2);
+  }
+}
+
+
+/* Перманентное проклятие: пурпурная пульсирующая обводка юнита. */
+.cell__unit--cursed {
+  outline: 3px solid #c45cff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(196, 92, 255, 0.24), 0 0 12px rgba(196, 92, 255, 0.75);
+  animation: cursed-pulse 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes cursed-pulse {
+  from {
+    outline-color: rgba(165, 75, 235, 0.65);
+    box-shadow: 0 0 0 2px rgba(196, 92, 255, 0.18), 0 0 7px rgba(196, 92, 255, 0.45);
+  }
+
+  to {
+    outline-color: #e0a0ff;
+    box-shadow: 0 0 0 4px rgba(196, 92, 255, 0.38), 0 0 16px rgba(196, 92, 255, 0.95);
+  }
+}
+
+
+/* Временный наёмник: белая пульсирующая обводка. */
+.cell__unit--mercenary {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.22), 0 0 12px rgba(255, 255, 255, 0.72);
+  animation: mercenary-pulse 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes mercenary-pulse {
+  from {
+    outline-color: rgba(220, 226, 238, 0.65);
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.16), 0 0 7px rgba(255, 255, 255, 0.42);
+  }
+
+  to {
+    outline-color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.38), 0 0 16px rgba(255, 255, 255, 0.95);
+  }
+}
+
+/* Временный щит: голубая пульсирующая обводка. */
+.cell__unit--shielded {
+  outline: 3px solid #55d9ff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px rgba(85, 217, 255, 0.24), 0 0 12px rgba(85, 217, 255, 0.72);
+  animation: shield-pulse 1.15s ease-in-out infinite alternate;
+}
+
+@keyframes shield-pulse {
+  from {
+    outline-color: rgba(75, 185, 225, 0.65);
+    box-shadow: 0 0 0 2px rgba(85, 217, 255, 0.18), 0 0 7px rgba(85, 217, 255, 0.42);
+  }
+
+  to {
+    outline-color: #a5efff;
+    box-shadow: 0 0 0 4px rgba(85, 217, 255, 0.38), 0 0 16px rgba(85, 217, 255, 0.95);
+  }
 }
