@@ -4,7 +4,62 @@ import { useGameState, useGameDispatch } from "../../context/hooks.js";
 import { ACTIONS } from "../../engine/reducer.js";
 import { WEAPONS } from "../../engine/constants.js";
 import { useAudio } from "../../audio/AudioProvider.jsx";
-import "./battle.css";
+import { createGlobalStyle } from "styled-components";
+
+const BattleStyles = createGlobalStyle`
+.target-picker__hint {
+    margin: 0 0 12px;
+    color: #aab0c4;
+    font-size: 14px;
+}
+
+.target-picker__list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.target-picker__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #14161c;
+    color: inherit;
+    border: 1px solid #2c3040;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.target-picker__item:hover {
+    border-color: #4a82f2;
+}
+
+/* Модалка боя */
+.battle-modal__scene {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    min-height: 160px;
+    font-size: 18px;
+}
+
+.battle-modal__side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.battle-modal__result {
+    text-align: center;
+    font-size: 16px;
+    margin-top: 12px;
+}
+`;
+
 
 const PHASES = ["intro", "reveal", "clash", "result", "outro"];
 const PHASE_MS = {
@@ -54,8 +109,6 @@ export default function BattleModal() {
 
     const phase = PHASES[phaseIdx] ?? "outro";
 
-    // Звук удара ровно один раз, на фазе clash.
-    // hit_* всегда с точки зрения игрока.
     useEffect(() => {
         if (!activeBattle) return;
         if (phase !== "clash" || clashPlayedRef.current) return;
@@ -101,6 +154,7 @@ export default function BattleModal() {
 
     return (
         <Modal title="Бой" onClose={null}>
+            <BattleStyles />
             <div className="battle-modal__scene">
                 <div className="battle-modal__side">
                     <span className="cell__unit cell__unit--human">

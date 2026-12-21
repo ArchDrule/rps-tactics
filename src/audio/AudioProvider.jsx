@@ -19,7 +19,7 @@ export function AudioProvider({ children }) {
         audioManager.init();
         audioManager.loadSfx(sfxGlob);
 
-        // Разблокировка после первого жеста пользователя.
+        // разблокировка после клика
         const unlock = () => {
             audioManager.init();
             audioManager.unlockMusic();

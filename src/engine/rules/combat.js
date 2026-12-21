@@ -1,12 +1,8 @@
 import { WEAPONS, RULES, BASE } from "../constants.js";
 import { inBounds } from "../grid.js";
 
-// Чистые функции боя. Без React, без мутаций состояния.
-// Все проверки идут через WEAPONS (данные), а не if-цепочки.
-
 /**
  * Разрешает бой между двумя оружиями.
- * @returns {{ result: 'win' | 'lose' | 'draw', winnerWeapon: string | null, loserWeapon: string | null, reason: string }}
  */
 export function resolveBattle(attackerWeaponId, defenderWeaponId) {
     const a = WEAPONS[attackerWeaponId];
@@ -37,7 +33,7 @@ export function resolveBattle(attackerWeaponId, defenderWeaponId) {
         };
     }
 
-    // 3. Базовое vs базовое — по таблице.
+    // 3. Базовое vs базовое.
     if (a.kind === "base" && d.kind === "base") {
         if (a.beats.includes(d.id))
             return {
@@ -61,7 +57,7 @@ export function resolveBattle(attackerWeaponId, defenderWeaponId) {
         };
     }
 
-    // 4. Базовое vs двойное: базовое бьёт, если двойное ему проигрывает (d.loses содержит a.id).
+    // 4. Базовое vs двойное: базовое бьёт, если двойное ему проигрывает.
     if (a.kind === "base" && d.kind === "double") {
         if (d.loses.includes(a.id))
             return {
@@ -156,9 +152,6 @@ export function hasLineOfSight(board, a, b) {
 
 /**
  * Находит врагов, с которыми возможен автобой после хода юнита.
- * @returns {{ targets: string[], breakthrough: boolean }}
- *   targets — id врагов в радиусе атаки с LOS
- *   breakthrough — юнит на краю зоны противника (заготовка под BREAKTHROUGH_BEFORE_BATTLE)
  */
 export function findAutoBattleTargets(state, unitId, fromPos = null) {
     const unit = state.units.find((u) => u.id === unitId && u.alive);
@@ -181,8 +174,10 @@ export function findAutoBattleTargets(state, unitId, fromPos = null) {
         // этот код и потому не запускает цепочку автоматических боёв.
         if (fromPos) {
             const previousDistance = chebyshev(fromPos, other.pos);
-            const enteredOwnAttackRange = previousDistance > range && d <= range;
-            const enteredEnemyThreatRange = previousDistance > enemyRange && d <= enemyRange;
+            const enteredOwnAttackRange =
+                previousDistance > range && d <= range;
+            const enteredEnemyThreatRange =
+                previousDistance > enemyRange && d <= enemyRange;
             if (!enteredOwnAttackRange && !enteredEnemyThreatRange) return;
         }
         if (!hasLineOfSight(state.board, unit.pos, other.pos)) return;
@@ -204,10 +199,6 @@ function isOnEnemyStartEdge(state, unit) {
 /**
  * Отскок при ничьей: ровно на 1 клетку в направлении awayFrom (от противника).
  * Если клетка занята/скала/край/препятствие — остаёмся на месте.
- * @param {object} state
- * @param {{pos: {x:number,y:number}, id: string}} unit
- * @param {{x:number,y:number}} awayFrom  позиция противника, от которого отскакиваем
- * @returns {{x:number,y:number}}
  */
 export function computeRetreat(state, unit, awayFrom) {
     const dx = Math.sign(unit.pos.x - awayFrom.x);
@@ -282,13 +273,26 @@ export function applyBattleOutcome(
         const w = WEAPONS[atk.weapon];
         const ranged = w.range >= 2 && RULES.RANGED_WINNER_STAYS;
 
-        const shielded = (def.effects || []).some((effect) => effect.type === "shield");
+        const shielded = (def.effects || []).some(
+            (effect) => effect.type === "shield",
+        );
         if (shielded) {
-            def.effects = def.effects.filter((effect) => effect.type !== "shield");
-            events.push({ type: "ShieldConsumed", unitId: defenderId, pos: { ...def.pos } });
+            def.effects = def.effects.filter(
+                (effect) => effect.type !== "shield",
+            );
+            events.push({
+                type: "ShieldConsumed",
+                unitId: defenderId,
+                pos: { ...def.pos },
+            });
         } else {
             def.alive = false;
-            events.push({ type: "UnitDied", unitId: defenderId, weapon: def.baseWeapon, pos: { ...def.pos } });
+            events.push({
+                type: "UnitDied",
+                unitId: defenderId,
+                weapon: def.baseWeapon,
+                pos: { ...def.pos },
+            });
             // Камень (дальность 2) остаётся на месте; остальные занимают клетку.
             if (!ranged) atk.pos = { ...def.pos };
         }
@@ -310,13 +314,26 @@ export function applyBattleOutcome(
         const w = WEAPONS[def.weapon];
         const ranged = w.range >= 2 && RULES.RANGED_WINNER_STAYS;
 
-        const shielded = (atk.effects || []).some((effect) => effect.type === "shield");
+        const shielded = (atk.effects || []).some(
+            (effect) => effect.type === "shield",
+        );
         if (shielded) {
-            atk.effects = atk.effects.filter((effect) => effect.type !== "shield");
-            events.push({ type: "ShieldConsumed", unitId: attackerId, pos: { ...atk.pos } });
+            atk.effects = atk.effects.filter(
+                (effect) => effect.type !== "shield",
+            );
+            events.push({
+                type: "ShieldConsumed",
+                unitId: attackerId,
+                pos: { ...atk.pos },
+            });
         } else {
             atk.alive = false;
-            events.push({ type: "UnitDied", unitId: attackerId, weapon: atk.baseWeapon, pos: { ...atk.pos } });
+            events.push({
+                type: "UnitDied",
+                unitId: attackerId,
+                weapon: atk.baseWeapon,
+                pos: { ...atk.pos },
+            });
             if (!ranged) def.pos = { ...atk.pos };
         }
 

@@ -8,15 +8,16 @@ import { nextFloat } from "../engine/rng.js";
 
 /**
  * Жадный ИИ с патрулированием и небольшим шумом.
- * @param {object} view  Observation для ИИ
- * @param {number} rngState
- * @returns {[object, number]}  [action, newRngState]
  */
 export function chooseAiAction(view, rngState) {
     let s = rngState;
     const me = view.activePlayer;
-    const myUnits = view.units.filter((u) => u.alive && u.owner === me &&
-        (!view.extraTurn || u.id === view.extraTurn.unitId));
+    const myUnits = view.units.filter(
+        (u) =>
+            u.alive &&
+            u.owner === me &&
+            (!view.extraTurn || u.id === view.extraTurn.unitId),
+    );
     if (myUnits.length === 0) return [{ type: ACTIONS.END_TURN }, s];
 
     const rows = view.board.length;
@@ -38,14 +39,17 @@ export function chooseAiAction(view, rngState) {
                         : u,
                 ),
             };
-            const { targets } = findAutoBattleTargets(tempView, unit.id, unit.pos);
+            const { targets } = findAutoBattleTargets(
+                tempView,
+                unit.id,
+                unit.pos,
+            );
 
             let score;
             let noise;
-            [noise, s] = nextFloat(s); // небольшой шум на каждую опцию
+            [noise, s] = nextFloat(s); // небольшой шум
 
             if (targets.length > 0) {
-                // Бой: оцениваем исход по каждому врагу, берём лучший.
                 let bestOutcomeScore = -Infinity;
                 for (const targetId of targets) {
                     const enemy = view.units.find((u) => u.id === targetId);
@@ -64,7 +68,7 @@ export function chooseAiAction(view, rngState) {
                 }
                 score = bestOutcomeScore + noise * 5;
             } else {
-                // Нет видимых врагов — патрулируем к противоположному краю.
+                // нет видимых врагов
                 const enemies = view.units.filter(
                     (u) => u.alive && u.owner !== me,
                 );
@@ -78,7 +82,7 @@ export function chooseAiAction(view, rngState) {
                     );
                     score = -dist + noise * 5;
                 } else {
-                    // Врагов не видно вообще — двигаемся к enemySideY.
+                    // врагов не видно вообще
                     const distToEdge = Math.abs(opt.y - enemySideY);
                     score = -distToEdge + noise * 5;
                 }

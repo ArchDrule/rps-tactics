@@ -5,7 +5,6 @@ import { getScatterCandidates } from "../../engine/rules/paper.js";
 import { getZone } from "../../engine/zones.js";
 import { BONUSES } from "../../engine/constants.js";
 import Modal from "../common/Modal.jsx";
-import "../board/board.css";
 
 const SHORT = { rock: "К", scissors: "Н", paper: "Б", spear: "КН", axe: "КБ", sickle: "НБ" };
 

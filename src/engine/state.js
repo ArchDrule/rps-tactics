@@ -2,23 +2,19 @@ import { RULES, DEPLOY_POOL, PLAYER } from "./constants.js";
 import { nextInt, shuffle } from "./rng.js";
 import { getZone, ZONE } from "./zones.js";
 
-// Создание стартового состояния и расстановка юнитов.
-
+// стартового состояние и расстановка юнитов
 const keyOf = (p) => `${p.x},${p.y}`;
 
-/** Собирает пул оружия по DEPLOY_POOL и перемешивает по seed. */
 function buildWeaponPool(rngState) {
     const pool = [];
     for (const [id, count] of Object.entries(DEPLOY_POOL)) {
         for (let i = 0; i < count; i++) pool.push(id);
     }
-    // На всякий случай добиваем/обрезаем до RULES.UNITS_PER_PLAYER.
     while (pool.length < RULES.UNITS_PER_PLAYER) pool.push("rock");
     pool.length = RULES.UNITS_PER_PLAYER;
     return shuffle(rngState, pool);
 }
 
-/** Свободные клетки зоны игрока (без скал и занятых). */
 function freeCellsInZone(board, zone, taken) {
     const cells = [];
     board.forEach((row, y) =>
@@ -35,7 +31,6 @@ function freeCellsInZone(board, zone, taken) {
     return cells;
 }
 
-/** Расставляет UNITS_PER_PLAYER юнитов в зоне игрока по seed. */
 function deployUnits(board, owner, zone, rngState, idPrefix) {
     let s = rngState;
     const taken = new Set();
@@ -67,9 +62,6 @@ function deployUnits(board, owner, zone, rngState, idPrefix) {
 
 /**
  * Создаёт стартовое состояние из готовой доски и rngState (после generateBoard).
- * @param {import('./types.js').Cell[][]} board
- * @param {number} rngState
- * @returns {import('./types.js').GameState}
  */
 export function createInitialState(board, rngState) {
     let s = rngState;
@@ -85,7 +77,7 @@ export function createInitialState(board, rngState) {
         activePlayer: PLAYER.HUMAN,
         turnCounter: { [PLAYER.HUMAN]: 1, [PLAYER.AI]: 1 },
         rngState: s,
-        phase: "deploy", // модалка расстановки переведёт в 'play' по подтверждению
+        phase: "deploy",
         winner: null,
         selectedUnitId: null,
         uiBusy: false,

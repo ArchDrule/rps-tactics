@@ -1,6 +1,26 @@
 import { useState } from "react";
 import { useAudio } from "./AudioProvider.jsx";
-import "./VolumeControls.css";
+import { createGlobalStyle } from "styled-components";
+
+const VolumeControlsStyles = createGlobalStyle`
+.volume-controls {
+    display: flex;
+    gap: 16px;
+    font-size: 13px;
+    color: #aab0c4;
+}
+
+.volume-controls label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.volume-controls input[type="range"] {
+    width: 100px;
+}
+`;
+
 
 export default function VolumeControls() {
     const audio = useAudio();
@@ -18,6 +38,7 @@ export default function VolumeControls() {
 
     return (
         <div className="volume-controls">
+            <VolumeControlsStyles />
             <label>
                 Музыка
                 <input

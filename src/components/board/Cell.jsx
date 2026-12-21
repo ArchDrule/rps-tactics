@@ -1,6 +1,5 @@
 import { memo } from "react";
 import { BONUSES } from "../../engine/constants.js";
-import { hasLineOfSight } from "../../engine/rules/combat.js";
 
 const WEAPON_SHORT = {
     rock: "К",

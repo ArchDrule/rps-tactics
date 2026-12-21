@@ -16,11 +16,15 @@ export function useAiTurn() {
         if (actingRef.current) return;
 
         actingRef.current = true;
-        // ИИ ходит СРАЗУ. Задержку в 500мс можно сделать через CSS,
-        // но для надежности просто синхронно.
         const view = makeObservation(state, PLAYER.AI);
         const [action, newRng] = chooseAiAction(view, state.rngState);
         dispatch({ type: ACTIONS.AI_ACTION, action, rngState: newRng });
         actingRef.current = false;
-    }, [state.activePlayer, state.phase, state.turnCounter, state.extraTurn, dispatch]);
+    }, [
+        state.activePlayer,
+        state.phase,
+        state.turnCounter,
+        state.extraTurn,
+        dispatch,
+    ]);
 }

@@ -11,23 +11,15 @@ export function isCellWalkable(state, x, y) {
     return true;
 }
 
-/**
- * Свободен ли прямой путь от (x0,y0) до (x1,y1) без «прыжков» через
- * скалы/обломки. Строгая версия: для диагонального шага длиной 2
- * проверяются ВСЕ клетки, которые может «задеть» линия.
- */
 function isPathClear(state, x0, y0, x1, y1) {
     const dx = x1 - x0;
     const dy = y1 - y0;
     const steps = Math.max(Math.abs(dx), Math.abs(dy));
-    if (steps <= 1) return true; // соседняя клетка — конечную проверит isCellWalkable
+    if (steps <= 1) return true; // соседняя клетка
 
     const sx = Math.sign(dx);
     const sy = Math.sign(dy);
 
-    // Проверяем все клетки «между» началом и концом.
-    // Собираем набор кандидатов: для прямого шага — одна клетка по оси,
-    // для диагонального — три клетки, которые может задеть линия.
     const candidates = [];
     if (sx !== 0 && sy !== 0) {
         // диагональ: (x0+sx, y0), (x0+sx, y0+sy), (x0, y0+sy)
@@ -58,13 +50,9 @@ function isDiagonalBlocked(board, x0, y0, x1, y1) {
     const a = board[y0][x1];
     const b = board[y1][x0];
     const blocked = (cell) => !cell || cell.terrain === "rock" || !!cell.debris;
-    return blocked(a) || blocked(b); // ← строже: хотя бы одна
+    return blocked(a) || blocked(b);
 }
 
-/**
- * @param {object} view  Observation (видимое состояние)
- * @param {string} unitId
- */
 export function getReachableCells(view, unitId) {
     const unit = view.units.find((u) => u.id === unitId && u.alive);
     if (!unit) return [];
@@ -96,16 +84,12 @@ export function getReachableCells(view, unitId) {
                 const steps = p.steps + 1;
                 result.set(k, { x: nx, y: ny, steps });
 
-                // Автобой — только по видимым врагам (view.units).
                 const tempView = {
                     ...view,
                     units: view.units.map((u) =>
                         u.id === unitId ? { ...u, pos: { x: nx, y: ny } } : u,
                     ),
                 };
-                // Не обрываем маршрут на дистанции атаки. В частности,
-                // Камень может выбрать соседнюю клетку рядом с врагом,
-                // хотя также сохраняет возможность атаковать с дистанции 2.
                 next.push({ x: nx, y: ny, steps });
             }
         }

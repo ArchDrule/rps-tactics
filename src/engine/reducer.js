@@ -4,18 +4,22 @@ import { randomizeHumanWeapons } from "./state.js";
 import { findAutoBattleTargets, applyBattleOutcome } from "./rules/combat.js";
 import { makeObservation } from "./observation.js";
 import { chooseAiTarget } from "../ai/chooseTarget.js";
-import { getScatterCandidates, scatterPaper, expireDebris } from "./rules/paper.js";
+import {
+    getScatterCandidates,
+    scatterPaper,
+    expireDebris,
+} from "./rules/paper.js";
 import { applyCellBonus, canExchangeWeapons } from "./rules/bonuses.js";
 import { nextInt } from "./rng.js";
 
-
-// Смена оружия делает ранее полученные разведданные об этом юните недействительными.
 function invalidateWeaponIntel(state, unitIds) {
     const ids = new Set(unitIds);
-    const knownWeapons = Object.fromEntries(Object.entries(state.knownWeapons || {}).filter(([key]) => {
-        const separator = key.lastIndexOf(":");
-        return !ids.has(key.slice(separator + 1));
-    }));
+    const knownWeapons = Object.fromEntries(
+        Object.entries(state.knownWeapons || {}).filter(([key]) => {
+            const separator = key.lastIndexOf(":");
+            return !ids.has(key.slice(separator + 1));
+        }),
+    );
     return { ...state, knownWeapons };
 }
 
@@ -24,7 +28,7 @@ export const ACTIONS = Object.freeze({
     DESELECT: "DESELECT",
     MOVE: "MOVE",
     ATTACK: "ATTACK",
-    RESOLVE_TARGET: "RESOLVE_TARGET", // Заменили RESOLVE_BATTLE
+    RESOLVE_TARGET: "RESOLVE_TARGET",
     SET_UNIT_WEAPON: "SET_UNIT_WEAPON",
     RANDOMIZE_DEPLOY: "RANDOMIZE_DEPLOY",
     CONFIRM_DEPLOY: "CONFIRM_DEPLOY",
@@ -56,7 +60,8 @@ export function reducer(state, action) {
         case ACTIONS.SELECT_UNIT: {
             if (state.uiBusy || state.phase !== "play") return state;
             if (!isOwnActiveUnit(state, action.unitId)) return state;
-            if (state.extraTurn && action.unitId !== state.extraTurn.unitId) return state;
+            if (state.extraTurn && action.unitId !== state.extraTurn.unitId)
+                return state;
             const selectedUnitId =
                 state.selectedUnitId === action.unitId ? null : action.unitId;
             return { ...state, selectedUnitId };
@@ -70,7 +75,8 @@ export function reducer(state, action) {
         case ACTIONS.MOVE: {
             if (state.uiBusy || state.phase !== "play") return state;
             if (!isOwnActiveUnit(state, action.unitId)) return state;
-            if (state.extraTurn && action.unitId !== state.extraTurn.unitId) return state;
+            if (state.extraTurn && action.unitId !== state.extraTurn.unitId)
+                return state;
 
             const view = makeObservation(state, state.activePlayer);
             const reachable = getReachableCells(view, action.unitId);
@@ -83,7 +89,11 @@ export function reducer(state, action) {
             const fromPos = { ...unit.pos };
             const units = state.units.map((u) =>
                 u.id === action.unitId
-                    ? { ...u, pos: { x: action.x, y: action.y }, movedThisTurn: true }
+                    ? {
+                          ...u,
+                          pos: { x: action.x, y: action.y },
+                          movedThisTurn: true,
+                      }
                     : u,
             );
 
@@ -106,10 +116,22 @@ export function reducer(state, action) {
             const bonusResult = applyCellBonus(next, action.unitId);
             next = bonusResult.state;
             if (next.phase === "weapon") {
-                next = { ...next, pendingWeapon: { ...next.pendingWeapon, fromPos } };
+                next = {
+                    ...next,
+                    pendingWeapon: { ...next.pendingWeapon, fromPos },
+                };
                 if (state.activePlayer === PLAYER.AI) {
-                    const [index, rngState] = nextInt(next.rngState, next.pendingWeapon.options.length);
-                    return reducer({ ...next, rngState }, { type: ACTIONS.CHOOSE_BONUS_WEAPON, weapon: next.pendingWeapon.options[index] });
+                    const [index, rngState] = nextInt(
+                        next.rngState,
+                        next.pendingWeapon.options.length,
+                    );
+                    return reducer(
+                        { ...next, rngState },
+                        {
+                            type: ACTIONS.CHOOSE_BONUS_WEAPON,
+                            weapon: next.pendingWeapon.options[index],
+                        },
+                    );
                 }
                 return next;
             }
@@ -128,9 +150,11 @@ export function reducer(state, action) {
             }
 
             if (targets.length === 0) {
-                // Новый дополнительный ход от сюрприза ещё предстоит сыграть.
                 if (next.extraTurn && !state.extraTurn) return next;
-                return reducer({ ...next, extraTurn: null }, { type: ACTIONS.END_TURN });
+                return reducer(
+                    { ...next, extraTurn: null },
+                    { type: ACTIONS.END_TURN },
+                );
             }
             if (targets.length === 1) {
                 return reducer(next, {
@@ -141,9 +165,7 @@ export function reducer(state, action) {
                 });
             }
 
-            // Несколько врагов
             if (state.activePlayer === PLAYER.AI) {
-                // ИИ сам выбирает цель, модалка не нужна
                 const chosenTargetId = chooseAiTarget(
                     makeObservation(next, PLAYER.AI),
                     action.unitId,
@@ -157,7 +179,6 @@ export function reducer(state, action) {
                         fromPos,
                     });
                 }
-                // Fallback (не должно случиться): бьёт первого
                 return reducer(next, {
                     type: ACTIONS.ATTACK,
                     attackerId: action.unitId,
@@ -166,7 +187,7 @@ export function reducer(state, action) {
                 });
             }
 
-            // Игрок: показываем модалку
+            // игрок: показываем модалку
             return {
                 ...next,
                 phase: "target",
@@ -193,7 +214,8 @@ export function reducer(state, action) {
             if (!attacker || !defender || !attacker.alive || !defender.alive)
                 return state;
             if (attacker.owner !== state.activePlayer) return state;
-            if (state.extraTurn && action.attackerId !== state.extraTurn.unitId) return state;
+            if (state.extraTurn && action.attackerId !== state.extraTurn.unitId)
+                return state;
 
             const { units, events } = applyBattleOutcome(
                 state,
@@ -205,16 +227,25 @@ export function reducer(state, action) {
             const afterBattle = {
                 ...state,
                 units,
-                phase: "battle", // Пауза для модалки
+                phase: "battle",
                 pendingBattle: null,
                 extraTurn: null,
-                pendingScatter: events.find((e) => e.type === "PaperScatterPending")
+                pendingScatter: events.find(
+                    (e) => e.type === "PaperScatterPending",
+                )
                     ? {
-                        ownerId: events.find((e) => e.type === "PaperScatterPending").ownerId,
-                        pos: events.find((e) => e.type === "PaperScatterPending").pos,
-                        snapshot: { board: state.board, units: units.map((u) => ({ ...u })) },
-                    }
-                    : state.pendingScatter ?? null,
+                          ownerId: events.find(
+                              (e) => e.type === "PaperScatterPending",
+                          ).ownerId,
+                          pos: events.find(
+                              (e) => e.type === "PaperScatterPending",
+                          ).pos,
+                          snapshot: {
+                              board: state.board,
+                              units: units.map((u) => ({ ...u })),
+                          },
+                      }
+                    : (state.pendingScatter ?? null),
                 events: [...state.events, ...events],
             };
 
@@ -227,12 +258,16 @@ export function reducer(state, action) {
             const winner = winnerId
                 ? units.find((u) => u.id === winnerId)
                 : null;
-            // Проклятие блокирует смену оружия после победы, но не подбор с бонусной клетки.
-            const pendingSwap = winner && !winner.cursed && (winner.swapCooldown || 0) <= 0 ? {
-                unitId: winner.id,
-                ownerId: winner.owner,
-                availableAt: state.turnCounter[winner.owner] + 1,
-            } : winner ? null : state.pendingSwap ?? null;
+            const pendingSwap =
+                winner && !winner.cursed && (winner.swapCooldown || 0) <= 0
+                    ? {
+                          unitId: winner.id,
+                          ownerId: winner.owner,
+                          availableAt: state.turnCounter[winner.owner] + 1,
+                      }
+                    : winner
+                      ? null
+                      : (state.pendingSwap ?? null);
             const battleState = { ...afterBattle, pendingSwap };
             const winsWithScissors =
                 winner && WEAPONS[winner.weapon]?.extraTurnOnWin;
@@ -245,12 +280,16 @@ export function reducer(state, action) {
             ) {
                 return {
                     ...battleState,
-                    extraTurn: { unitId: winner.id, ownerId: winner.owner, chain: chain + 1 },
+                    extraTurn: {
+                        unitId: winner.id,
+                        ownerId: winner.owner,
+                        chain: chain + 1,
+                    },
                     activePlayer: winner.owner,
                     selectedUnitId: winner.id,
                 };
             }
-            return battleState; // НЕ ВЫЗЫВАЕМ END_TURN
+            return battleState;
         }
 
         case ACTIONS.RESOLVE_TARGET: {
@@ -259,7 +298,6 @@ export function reducer(state, action) {
                 return state;
 
             const { attackerId, fromPos } = state.pendingBattle;
-            // Переводим фазу в play и вызываем ATTACK
             return reducer(
                 { ...state, phase: "play", pendingBattle: null },
                 {
@@ -302,16 +340,40 @@ export function reducer(state, action) {
         }
 
         case ACTIONS.END_TURN: {
-            if (state.pendingScatter && state.pendingScatter.ownerId === PLAYER.AI) {
-                const candidates = getScatterCandidates(state, state.pendingScatter.pos).slice(0, RULES.SCATTER_CELLS);
-                const scattered = scatterPaper(state, state.pendingScatter, candidates);
-                return reducer({ ...state, board: scattered.board, pendingScatter: null,
-                    events: [...state.events, { type: "PaperScattered", ownerId: PLAYER.AI, positions: scattered.placed }] }, { type: ACTIONS.END_TURN });
+            if (
+                state.pendingScatter &&
+                state.pendingScatter.ownerId === PLAYER.AI
+            ) {
+                const candidates = getScatterCandidates(
+                    state,
+                    state.pendingScatter.pos,
+                ).slice(0, RULES.SCATTER_CELLS);
+                const scattered = scatterPaper(
+                    state,
+                    state.pendingScatter,
+                    candidates,
+                );
+                return reducer(
+                    {
+                        ...state,
+                        board: scattered.board,
+                        pendingScatter: null,
+                        events: [
+                            ...state.events,
+                            {
+                                type: "PaperScattered",
+                                ownerId: PLAYER.AI,
+                                positions: scattered.placed,
+                            },
+                        ],
+                    },
+                    { type: ACTIONS.END_TURN },
+                );
             }
-            // Бумага игрока должна рассыпаться в его собственную фазу.
-            // Если её уничтожил ИИ, сначала даём ИИ закончить весь ход (включая
-            // дополнительный ход Ножниц), затем передаём управление игроку.
-            if (state.pendingScatter?.ownerId === PLAYER.HUMAN && state.activePlayer === PLAYER.HUMAN) {
+            if (
+                state.pendingScatter?.ownerId === PLAYER.HUMAN &&
+                state.activePlayer === PLAYER.HUMAN
+            ) {
                 return { ...state, phase: "scatter", selectedUnitId: null };
             }
             const nextPlayer =
@@ -333,22 +395,41 @@ export function reducer(state, action) {
 
             const nextState = {
                 ...state,
-                board: expireDebris(state.board, nextPlayer, turnCounter[nextPlayer]),
+                board: expireDebris(
+                    state.board,
+                    nextPlayer,
+                    turnCounter[nextPlayer],
+                ),
                 units: state.units
-                    .filter((u) => !u.mercenary || u.expiresAt > turnCounter[u.owner])
-                    .map((u) => ({ ...u, movedThisTurn: false, swapCooldown: u.owner === nextPlayer ? Math.max(0, (u.swapCooldown || 0) - 1) : (u.swapCooldown || 0) })),
+                    .filter(
+                        (u) =>
+                            !u.mercenary || u.expiresAt > turnCounter[u.owner],
+                    )
+                    .map((u) => ({
+                        ...u,
+                        movedThisTurn: false,
+                        swapCooldown:
+                            u.owner === nextPlayer
+                                ? Math.max(0, (u.swapCooldown || 0) - 1)
+                                : u.swapCooldown || 0,
+                    })),
                 activePlayer: nextPlayer,
                 turnCounter,
                 selectedUnitId: null,
                 extraTurn: null,
-                pendingSwap: state.pendingSwap?.ownerId === state.activePlayer && state.turnCounter[state.activePlayer] >= state.pendingSwap.availableAt
-                    ? null : state.pendingSwap,
+                pendingSwap:
+                    state.pendingSwap?.ownerId === state.activePlayer &&
+                    state.turnCounter[state.activePlayer] >=
+                        state.pendingSwap.availableAt
+                        ? null
+                        : state.pendingSwap,
                 log,
-                events: [], // <--- ВАЖНО: очищаем события здесь!
+                events: [],
             };
-            if (nextState.pendingScatter?.ownerId === PLAYER.HUMAN && nextPlayer === PLAYER.HUMAN) {
-                // Модалка рассыпания должна показывать актуальные позиции юнитов
-                // после всех дополнительных ходов победивших Ножниц.
+            if (
+                nextState.pendingScatter?.ownerId === PLAYER.HUMAN &&
+                nextPlayer === PLAYER.HUMAN
+            ) {
                 const pendingScatter = {
                     ...nextState.pendingScatter,
                     snapshot: {
@@ -383,24 +464,60 @@ export function reducer(state, action) {
 
             if (state.extraTurn) return after;
             if (state.pendingScatter?.ownerId === PLAYER.AI) {
-                const candidates = getScatterCandidates(after, state.pendingScatter.pos).slice(0, RULES.SCATTER_CELLS);
-                const scattered = scatterPaper(after, state.pendingScatter, candidates);
-                const auto = { ...after, board: scattered.board, pendingScatter: null,
-                    events: [...after.events, { type: "PaperScattered", ownerId: PLAYER.AI, positions: scattered.placed }] };
+                const candidates = getScatterCandidates(
+                    after,
+                    state.pendingScatter.pos,
+                ).slice(0, RULES.SCATTER_CELLS);
+                const scattered = scatterPaper(
+                    after,
+                    state.pendingScatter,
+                    candidates,
+                );
+                const auto = {
+                    ...after,
+                    board: scattered.board,
+                    pendingScatter: null,
+                    events: [
+                        ...after.events,
+                        {
+                            type: "PaperScattered",
+                            ownerId: PLAYER.AI,
+                            positions: scattered.placed,
+                        },
+                    ],
+                };
                 return reducer(auto, { type: ACTIONS.END_TURN });
             }
-            if (state.pendingScatter?.ownerId === PLAYER.HUMAN && state.activePlayer === PLAYER.HUMAN) {
+            if (
+                state.pendingScatter?.ownerId === PLAYER.HUMAN &&
+                state.activePlayer === PLAYER.HUMAN
+            ) {
                 return { ...after, phase: "scatter" };
             }
             return reducer(after, { type: ACTIONS.END_TURN });
         }
 
         case ACTIONS.SCATTER_PAPER: {
-            if (state.phase !== "scatter" || !state.pendingScatter) return state;
-            const { board, placed } = scatterPaper(state, state.pendingScatter, action.positions || []);
+            if (state.phase !== "scatter" || !state.pendingScatter)
+                return state;
+            const { board, placed } = scatterPaper(
+                state,
+                state.pendingScatter,
+                action.positions || [],
+            );
             const next = {
-                ...state, board, pendingScatter: null, phase: "play",
-                events: [...state.events, { type: "PaperScattered", ownerId: state.pendingScatter.ownerId, positions: placed }],
+                ...state,
+                board,
+                pendingScatter: null,
+                phase: "play",
+                events: [
+                    ...state.events,
+                    {
+                        type: "PaperScattered",
+                        ownerId: state.pendingScatter.ownerId,
+                        positions: placed,
+                    },
+                ],
             };
             return reducer(next, { type: ACTIONS.END_TURN });
         }
@@ -408,24 +525,72 @@ export function reducer(state, action) {
         case ACTIONS.CHOOSE_BONUS_WEAPON: {
             if (state.phase !== "weapon" || !state.pendingWeapon) return state;
             const { unitId, options } = state.pendingWeapon;
-            if (!options.includes(action.weapon) || !WEAPONS[action.weapon]) return state;
+            if (!options.includes(action.weapon) || !WEAPONS[action.weapon])
+                return state;
             const currentUnit = state.units.find((u) => u.id === unitId);
             if (!currentUnit) return state;
-            const units = state.units.map((u) => u.id === unitId
-                ? { ...u, weapon: action.weapon, baseWeapon: WEAPONS[action.weapon].kind === "base" ? action.weapon : u.baseWeapon,
-                    // Подбор разрешён даже под проклятием; его оставшееся время сохраняется.
-                    swapCooldown: (u.swapCooldown || 0) > 0 ? u.swapCooldown : RULES.WEAPON_SWAP_COOLDOWN + 1 }
-                : u);
-            const next = { ...invalidateWeaponIntel(state, [unitId]), units, phase: "play", pendingWeapon: null,
-                events: [...state.events, { type: "WeaponPicked", unitId, weapon: action.weapon }] };
+            const units = state.units.map((u) =>
+                u.id === unitId
+                    ? {
+                          ...u,
+                          weapon: action.weapon,
+                          baseWeapon:
+                              WEAPONS[action.weapon].kind === "base"
+                                  ? action.weapon
+                                  : u.baseWeapon,
+                          swapCooldown:
+                              (u.swapCooldown || 0) > 0
+                                  ? u.swapCooldown
+                                  : RULES.WEAPON_SWAP_COOLDOWN + 1,
+                      }
+                    : u,
+            );
+            const next = {
+                ...invalidateWeaponIntel(state, [unitId]),
+                units,
+                phase: "play",
+                pendingWeapon: null,
+                events: [
+                    ...state.events,
+                    { type: "WeaponPicked", unitId, weapon: action.weapon },
+                ],
+            };
             const { targets } = findAutoBattleTargets(next, unitId);
-            if (targets.length === 1) return reducer(next, { type: ACTIONS.ATTACK, attackerId: unitId, defenderId: targets[0], fromPos: state.pendingWeapon.fromPos });
-            if (targets.length > 1 && state.activePlayer === PLAYER.HUMAN) return { ...next, phase: "target", pendingBattle: { attackerId: unitId, targets, fromPos: state.pendingWeapon.fromPos, attackerOwner: state.activePlayer } };
+            if (targets.length === 1)
+                return reducer(next, {
+                    type: ACTIONS.ATTACK,
+                    attackerId: unitId,
+                    defenderId: targets[0],
+                    fromPos: state.pendingWeapon.fromPos,
+                });
+            if (targets.length > 1 && state.activePlayer === PLAYER.HUMAN)
+                return {
+                    ...next,
+                    phase: "target",
+                    pendingBattle: {
+                        attackerId: unitId,
+                        targets,
+                        fromPos: state.pendingWeapon.fromPos,
+                        attackerOwner: state.activePlayer,
+                    },
+                };
             if (targets.length > 1) {
-                const targetId = chooseAiTarget(makeObservation(next, PLAYER.AI), unitId, targets);
-                return reducer(next, { type: ACTIONS.ATTACK, attackerId: unitId, defenderId: targetId || targets[0], fromPos: state.pendingWeapon.fromPos });
+                const targetId = chooseAiTarget(
+                    makeObservation(next, PLAYER.AI),
+                    unitId,
+                    targets,
+                );
+                return reducer(next, {
+                    type: ACTIONS.ATTACK,
+                    attackerId: unitId,
+                    defenderId: targetId || targets[0],
+                    fromPos: state.pendingWeapon.fromPos,
+                });
             }
-            return reducer({ ...next, extraTurn: null }, { type: ACTIONS.END_TURN });
+            return reducer(
+                { ...next, extraTurn: null },
+                { type: ACTIONS.END_TURN },
+            );
         }
 
         case ACTIONS.SKIP_BONUS_WEAPON: {
@@ -433,37 +598,118 @@ export function reducer(state, action) {
             const unitId = state.pendingWeapon.unitId;
             const next = { ...state, phase: "play", pendingWeapon: null };
             const { targets } = findAutoBattleTargets(next, unitId);
-            if (targets.length === 1) return reducer(next, { type: ACTIONS.ATTACK, attackerId: unitId, defenderId: targets[0], fromPos: state.pendingWeapon.fromPos });
-            if (targets.length > 1 && state.activePlayer === PLAYER.HUMAN) return { ...next, phase: "target", pendingBattle: { attackerId: unitId, targets, fromPos: state.pendingWeapon.fromPos, attackerOwner: state.activePlayer } };
+            if (targets.length === 1)
+                return reducer(next, {
+                    type: ACTIONS.ATTACK,
+                    attackerId: unitId,
+                    defenderId: targets[0],
+                    fromPos: state.pendingWeapon.fromPos,
+                });
+            if (targets.length > 1 && state.activePlayer === PLAYER.HUMAN)
+                return {
+                    ...next,
+                    phase: "target",
+                    pendingBattle: {
+                        attackerId: unitId,
+                        targets,
+                        fromPos: state.pendingWeapon.fromPos,
+                        attackerOwner: state.activePlayer,
+                    },
+                };
             if (targets.length > 1) {
-                const targetId = chooseAiTarget(makeObservation(next, PLAYER.AI), unitId, targets);
-                return reducer(next, { type: ACTIONS.ATTACK, attackerId: unitId, defenderId: targetId || targets[0], fromPos: state.pendingWeapon.fromPos });
+                const targetId = chooseAiTarget(
+                    makeObservation(next, PLAYER.AI),
+                    unitId,
+                    targets,
+                );
+                return reducer(next, {
+                    type: ACTIONS.ATTACK,
+                    attackerId: unitId,
+                    defenderId: targetId || targets[0],
+                    fromPos: state.pendingWeapon.fromPos,
+                });
             }
-            return reducer({ ...next, extraTurn: null }, { type: ACTIONS.END_TURN });
+            return reducer(
+                { ...next, extraTurn: null },
+                { type: ACTIONS.END_TURN },
+            );
         }
 
         case ACTIONS.SWAP_WEAPON: {
             const pending = state.pendingSwap;
-            if (!pending || state.phase !== "play" || pending.ownerId !== state.activePlayer ||
+            if (
+                !pending ||
+                state.phase !== "play" ||
+                pending.ownerId !== state.activePlayer ||
                 state.turnCounter[state.activePlayer] < pending.availableAt ||
-                pending.unitId !== action.unitId || !isHumanBaseWeapon(action.weapon)) return state;
-            const unit = state.units.find((u) => u.id === pending.unitId && u.alive);
-            if (!unit || unit.cursed || (unit.swapCooldown || 0) > 0) return state;
-            const units = state.units.map((u) => u.id === unit.id
-                ? { ...u, weapon: action.weapon, baseWeapon: action.weapon, swapCooldown: RULES.WEAPON_SWAP_COOLDOWN + 1 }
-                : u);
-            return reducer({ ...invalidateWeaponIntel(state, [unit.id]), units, pendingSwap: null,
-                events: [...state.events, { type: "WeaponPicked", unitId: unit.id, weapon: action.weapon }] }, { type: ACTIONS.END_TURN });
+                pending.unitId !== action.unitId ||
+                !isHumanBaseWeapon(action.weapon)
+            )
+                return state;
+            const unit = state.units.find(
+                (u) => u.id === pending.unitId && u.alive,
+            );
+            if (!unit || unit.cursed || (unit.swapCooldown || 0) > 0)
+                return state;
+            const units = state.units.map((u) =>
+                u.id === unit.id
+                    ? {
+                          ...u,
+                          weapon: action.weapon,
+                          baseWeapon: action.weapon,
+                          swapCooldown: RULES.WEAPON_SWAP_COOLDOWN + 1,
+                      }
+                    : u,
+            );
+            return reducer(
+                {
+                    ...invalidateWeaponIntel(state, [unit.id]),
+                    units,
+                    pendingSwap: null,
+                    events: [
+                        ...state.events,
+                        {
+                            type: "WeaponPicked",
+                            unitId: unit.id,
+                            weapon: action.weapon,
+                        },
+                    ],
+                },
+                { type: ACTIONS.END_TURN },
+            );
         }
 
         case ACTIONS.EXCHANGE_WEAPONS: {
-            if (state.phase !== "play" || state.uiBusy || !canExchangeWeapons(state, action.firstId, action.secondId)) return state;
+            if (
+                state.phase !== "play" ||
+                state.uiBusy ||
+                !canExchangeWeapons(state, action.firstId, action.secondId)
+            )
+                return state;
             const a = state.units.find((u) => u.id === action.firstId);
             const b = state.units.find((u) => u.id === action.secondId);
-            const units = state.units.map((u) => u.id === a.id
-                ? { ...u, weapon: b.weapon, baseWeapon: b.baseWeapon }
-                : u.id === b.id ? { ...u, weapon: a.weapon, baseWeapon: a.baseWeapon } : u);
-            return reducer({ ...invalidateWeaponIntel(state, [a.id, b.id]), units, events: [...state.events, { type: "WeaponsExchanged", firstId: a.id, secondId: b.id }] }, { type: ACTIONS.END_TURN });
+            const units = state.units.map((u) =>
+                u.id === a.id
+                    ? { ...u, weapon: b.weapon, baseWeapon: b.baseWeapon }
+                    : u.id === b.id
+                      ? { ...u, weapon: a.weapon, baseWeapon: a.baseWeapon }
+                      : u,
+            );
+            return reducer(
+                {
+                    ...invalidateWeaponIntel(state, [a.id, b.id]),
+                    units,
+                    events: [
+                        ...state.events,
+                        {
+                            type: "WeaponsExchanged",
+                            firstId: a.id,
+                            secondId: b.id,
+                        },
+                    ],
+                },
+                { type: ACTIONS.END_TURN },
+            );
         }
 
         default:

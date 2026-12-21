@@ -1,9 +1,6 @@
 import { MAP_PRESETS } from "../../engine/constants.js";
 
-// Панель настройки карты. Это УПРАВЛЯЕМЫЕ поля формы: значение приходит из props,
-// а любое изменение сообщается наверх через колбэки (on...). Само состояние
-// живёт в App — это приём «поднятие состояния» (lifting state up).
-
+// панель настройки карты.
 export default function MapControls({
     presetKey,
     onPresetChange,

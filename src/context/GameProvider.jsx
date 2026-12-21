@@ -1,8 +1,9 @@
 import { createContext, useMemo, useReducer } from "react";
 import { reducer } from "../engine/reducer.js";
 
-// Два контекста: состояние и dispatch. dispatch стабилен и не вызывает перерисовок,
-// поэтому компоненты, которым нужен только dispatch, не зависят от GameState.
+// два контекста: состояние и dispatch
+// dispatch стабилен и не вызывает перерисовок,
+// компоненты, которым нужен только dispatch, не зависят от GameState.
 
 export const GameStateContext = createContext(null);
 export const GameDispatchContext = createContext(null);

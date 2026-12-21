@@ -26,9 +26,6 @@ function rectangleClear(board, a, b) {
 
 /**
  * Множество видимых клеток для игрока.
- * @param {import('../types.js').GameState} state
- * @param {'human' | 'ai'} player
- * @returns {Set<string>}
  */
 export function getVisibleCells(state, player) {
     const visible = new Set();

@@ -1,7 +1,6 @@
 import { WEAPONS, PLAYER } from "../engine/constants.js";
 
 // Возвращает строку лога для события с точки зрения игрока.
-// Если событие не интересно игроку (движение ИИ, бой без его участия) — null.
 export function formatLogEntry(event, me = PLAYER.HUMAN) {
     const isMine = (unitId) =>
         unitId?.startsWith(me === PLAYER.HUMAN ? "h" : "a");
@@ -84,11 +83,17 @@ export function formatLogEntry(event, me = PLAYER.HUMAN) {
                 ? `${weaponName(event.weapon)}: сюрприз — ${event.description ?? "неизвестный эффект"}`
                 : null;
         case "PaperScattered":
-            return event.ownerId === me ? `Бумага создала препятствия: ${event.positions.map((p) => `(${p.x},${p.y})`).join(", ") || "нет доступных клеток"}` : null;
+            return event.ownerId === me
+                ? `Бумага создала препятствия: ${event.positions.map((p) => `(${p.x},${p.y})`).join(", ") || "нет доступных клеток"}`
+                : null;
         case "WeaponPicked":
-            return isMine(event.unitId) ? `Подобрано оружие: ${weaponName(event.weapon)}` : null;
+            return isMine(event.unitId)
+                ? `Подобрано оружие: ${weaponName(event.weapon)}`
+                : null;
         case "WeaponsExchanged":
-            return isMine(event.firstId) ? `Обмен оружием между ${event.firstId} и ${event.secondId}` : null;
+            return isMine(event.firstId)
+                ? `Обмен оружием между ${event.firstId} и ${event.secondId}`
+                : null;
 
         default:
             return null;

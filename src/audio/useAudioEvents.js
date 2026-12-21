@@ -3,7 +3,6 @@ import { useGameState } from "../context/hooks.js";
 import { useAudio } from "./AudioProvider.jsx";
 import { SOUND_MAP } from "./soundMap.js";
 
-// События, звук которых привязан к фазе анимации (см. BattleModal).
 const SKIP_TYPES = new Set(["BattleResolved", "UnitDied"]);
 
 export function useAudioEvents() {
