@@ -30,7 +30,6 @@ const BoardStyles = createGlobalStyle`
   border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-/* Зоны: верх — ИИ, середина — нейтральная, низ — игрок */
 .cell--ai {
   background: #2a1d22;
 }
@@ -96,7 +95,6 @@ const BoardStyles = createGlobalStyle`
   /* клики проходят сквозь */
 }
 
-/* Опционально: лёгкая текстура/шум, чтобы туман не был плоским. */
 .cell--fogged {
   /* Ничего не меняем, чтобы клетка сохраняла цвет зоны. */
 }

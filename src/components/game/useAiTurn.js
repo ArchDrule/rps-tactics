@@ -8,7 +8,7 @@ import { makeObservation } from "../../engine/observation.js";
 export function useAiTurn() {
     const state = useGameState();
     const dispatch = useGameDispatch();
-    const actingRef = useRef(false);
+    const actingRef = useRef(false);    //защита от лишнего запуска в тот же ход
 
     useEffect(() => {
         if (state.activePlayer !== PLAYER.AI) return;
